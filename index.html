@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CLTX4 — ESP32-C5 WebFlasher</title>
+    <meta name="description" content="CLTX4 flashes ESP32-C5 lab firmware from the browser. Inspect the pinout, pick a build, and run a Web Serial session." />
+    <meta name="theme-color" content="#06120e" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,560;12..96,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container inner">
+        <button type="button" class="brand" data-nav="boards">
+          <span class="brand-mark" data-logo>C4</span>
+          <span>
+            <span class="brand-name" data-brand>CLTX4</span>
+            <span class="brand-sub">ESP32-C5</span>
+          </span>
+        </button>
+        <nav class="nav">
+          <button type="button" data-nav="boards" class="active">Boards & diagram</button>
+          <button type="button" data-nav="flasher">WebFlasher</button>
+          <a href="admin.html" id="adminLink">Admin</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="page">
+      <div class="container">
+        <!-- BOARDS -->
+        <section class="view active" data-view="boards">
+          <div class="grid gap-4" style="grid-template-columns:1fr;margin-bottom:2rem">
+            <div class="grid gap-4" style="grid-template-columns:1fr" id="boardsTop">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <p class="mono text-xs accent">Supported target</p>
+                    <h1 style="font-size:1.5rem">ESP32-C5-N16R8 DevKit</h1>
+                  </div>
+                  <span class="badge badge-ok">Ready</span>
+                </div>
+                <div class="panel-body grid gap-3 grid-2">
+                  <div class="board-stamp ok">
+                    <div class="flex justify-between mb-4"><span class="accent mono">CPU</span><span class="badge badge-ok">Flash</span></div>
+                    <p><strong>ESP32-C5-N16R8</strong></p>
+                    <p class="text-xs muted mt-1">16 MB flash · Wi-Fi 6 · USB-C</p>
+                  </div>
+                  <div class="board-stamp no">
+                    <div class="flex justify-between mb-4"><span class="bad mono">CPU</span><span class="badge badge-bad">Skip</span></div>
+                    <p><strong>DOIT ESPC5-32 (H4)</strong></p>
+                    <p class="text-xs muted mt-1">Different map · do not flash</p>
+                  </div>
+                </div>
+              </div>
+              <div class="panel panel-body flex col justify-between">
+                <div>
+                  <p class="mono text-xs accent">Hardware ready?</p>
+                  <h2 class="mt-2" style="font-size:1.5rem">Open the CLTX4 WebFlasher</h2>
+                  <p class="text-sm muted mt-2">Launch the flasher to run the pre-loaded lab image — or walk the preview session with no hardware attached.</p>
+                </div>
+                <button type="button" class="btn btn-primary mt-4" id="openFlasher">Open WebFlasher</button>
+              </div>
+            </div>
+          </div>
+
+          <h2>Boards & diagram</h2>
+          <p class="text-sm muted mt-1 mb-4">Pin maps for OLED, buttons, IR, and USB on the N16R8 lab board.</p>
+          <div class="flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-sm active" data-diagram="full">Full wiring</button>
+            <button type="button" class="btn btn-sm" data-diagram="oled">0.96" OLED</button>
+            <button type="button" class="btn btn-sm" data-diagram="buttons">Buttons</button>
+            <button type="button" class="btn btn-sm" data-diagram="ir">IR TX & RX</button>
+            <button type="button" class="btn btn-sm" data-diagram="usb">USB</button>
+          </div>
+          <div class="panel">
+            <button type="button" class="diagram-wrap" id="diagramArt" style="width:100%;border:none;padding:0;cursor:zoom-in" aria-label="Zoom diagram"></button>
+            <div class="panel-head">
+              <div>
+                <p id="diagramTitle"><strong>Full wiring</strong></p>
+                <p class="mono text-xs muted" id="diagramSub"></p>
+              </div>
+              <button type="button" class="btn btn-sm" id="zoomDiagram">Zoom</button>
+            </div>
+            <div class="pin-grid" id="pinGrid"></div>
+          </div>
+        </section>
+
+        <!-- FLASHER -->
+        <section class="view" data-view="flasher">
+          <div id="announce" class="alert panel mb-4 hidden"></div>
+          <div class="flex col gap-3 mb-6" style="align-items:flex-start">
+            <div>
+              <p class="mono text-xs muted mb-2">
+                <span class="accent" id="creatorCredit">lab build</span> ·
+                <span>Target: ESP32-C5 RISC-V</span> ·
+                <span>Preview WebFlasher</span>
+              </p>
+              <h1 id="heroTitle">CLTX4 ESP32-C5 WebFlasher</h1>
+              <p class="muted mt-2" id="heroSub" style="max-width:40rem">
+                Flash pre-configured ESP32-C5 lab firmware from the browser. Inspect the pinout, pick a build, and run a session in one click.
+              </p>
+            </div>
+            <button type="button" class="btn btn-ghost" id="backBoards">← View boards & diagram</button>
+          </div>
+
+          <div class="grid gap-4 grid-flasher">
+            <!-- Left: flasher -->
+            <div class="panel">
+              <div class="panel-body">
+                <div class="flex flex-wrap justify-between gap-2 mb-3">
+                  <div class="tabs">
+                    <button type="button" data-source="cloud" class="active">Pre-loaded</button>
+                    <button type="button" data-source="local">Local .bin</button>
+                    <button type="button" data-source="ota">OTA .bin</button>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="releaseCard">Release card</button>
+                </div>
+
+                <div id="cloudPane">
+                  <label class="field mb-3">Select firmware release
+                    <select id="fwSelect"></select>
+                  </label>
+                  <div id="firmwareCard" class="panel panel-elevated panel-body"></div>
+                </div>
+
+                <div id="localPane" class="hidden">
+                  <div class="dropzone" id="dropzone">
+                    <strong id="localName">Tap or drag a local ESP32-C5 .bin</strong>
+                    <p class="mono text-xs faint mt-1" id="localMeta">Merged image at 0x0, or app at 0x10000</p>
+                    <input type="file" id="fileInput" class="sr-only" accept=".bin,application/octet-stream" />
+                  </div>
+                  <label class="field mt-3">Flash offset
+                    <input type="text" id="offsetInput" value="0x0" />
+                  </label>
+                </div>
+
+                <div id="otaPane" class="hidden">
+                  <div class="panel panel-elevated panel-body text-sm muted">
+                    <p class="mono text-xs accent">Fixed by admin · read-only OTA</p>
+                    <p class="mt-2">No OTA image in this static build. Use a pre-loaded release or your own .bin.</p>
+                  </div>
+                </div>
+
+                <div class="grid grid-2 mt-4">
+                  <label class="field">Baud rate
+                    <select id="baudSelect">
+                      <option value="115200">115200 (default)</option>
+                      <option value="230400">230400</option>
+                      <option value="460800">460800</option>
+                      <option value="921600">921600</option>
+                    </select>
+                  </label>
+                  <label class="field">Flash size
+                    <select id="sizeSelect">
+                      <option>4MB</option>
+                      <option>8MB</option>
+                      <option selected>16MB</option>
+                    </select>
+                  </label>
+                  <label class="field">Mode
+                    <select id="modeSelect">
+                      <option value="dio">DIO</option>
+                      <option value="qio">QIO</option>
+                      <option value="dout">DOUT</option>
+                    </select>
+                  </label>
+                  <label class="field">Frequency
+                    <select id="freqSelect">
+                      <option value="40m">40 MHz</option>
+                      <option value="80m" selected>80 MHz</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="checkbox-row mt-2" id="eraseRow">
+                  <input type="checkbox" id="eraseCheck" /> Erase flash before write
+                </label>
+
+                <div class="flex flex-wrap gap-2 mt-3">
+                  <button type="button" class="btn btn-primary" id="flashBtn">Connect & flash ESP32-C5</button>
+                  <button type="button" class="btn hidden" id="disconnectBtn">Disconnect</button>
+                  <button type="button" class="btn" id="boardCheck">Board check</button>
+                </div>
+
+                <div class="mt-4">
+                  <div class="flex justify-between mono text-xs faint mb-1">
+                    <span id="progressLabel">idle · 0%</span>
+                  </div>
+                  <div class="progress"><span id="progressBar"></span></div>
+                  <p class="text-xs muted mt-2" id="progressMsg">Ready to connect an ESP32-C5 over Web Serial.</p>
+                </div>
+
+                <div class="alert alert-warn mt-3 hidden" id="flashWarn">
+                  <span>⚠</span>
+                  <div>
+                    <strong class="warn">DO NOT REMOVE YOUR ESP32-C5 WHILE FLASHING</strong>
+                    <p class="text-xs mt-1">Keep the USB cable connected until the green success line.</p>
+                  </div>
+                </div>
+                <div class="alert alert-ok mt-3 hidden" id="flashOk" role="status">
+                  <span>✓</span>
+                  <div>
+                    <strong class="ok">SUCCESS — preview session finished</strong>
+                    <p class="text-xs mt-1">This preview does not erase or program a real board.</p>
+                  </div>
+                </div>
+              </div>
+              <div style="border-top:1px solid var(--line)">
+                <div class="flex justify-between items-center" style="padding:0.5rem 1rem;background:var(--elevated);border-bottom:1px solid var(--line)">
+                  <span class="mono text-xs muted">Flasher output</span>
+                  <button type="button" class="btn btn-ghost btn-sm" id="clearLog">Clear</button>
+                </div>
+                <div class="log" id="logBox"></div>
+              </div>
+            </div>
+
+            <!-- Middle: levels -->
+            <div class="panel" id="levelPanel">
+              <div class="panel-head">
+                <div>
+                  <h2>CLTX4 level & XP guide</h2>
+                  <p class="text-xs muted mt-1">Tagalog and English unlocks for the OLED buddy.</p>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="flex flex-wrap gap-2 mb-3">
+                  <button type="button" class="btn btn-sm active" data-guide-lang="both">Both guides</button>
+                  <button type="button" class="btn btn-sm" data-guide-lang="tagalog">Tagalog</button>
+                  <button type="button" class="btn btn-sm" data-guide-lang="english">English</button>
+                </div>
+                <div id="levelGuides"></div>
+              </div>
+            </div>
+
+            <!-- Right: status -->
+            <div class="panel" id="statusPanel" style="border-color:rgb(0 230 118 / 0.35)">
+              <div class="panel-head">
+                <div>
+                  <h2>Lab status</h2>
+                  <p class="text-xs muted mt-1">Local preview tally only. Nothing is uploaded.</p>
+                </div>
+              </div>
+              <div class="face-box">
+                <div id="chipFace"></div>
+                <p class="mono text-xs accent" id="macLine">ESP32-C5 target</p>
+                <p class="text-xs muted" id="sessionCount">0 preview sessions</p>
+              </div>
+              <div class="panel-head" style="border-top:1px solid var(--line);border-bottom:none">
+                <span class="mono text-xs faint">N16R8 only</span>
+                <span class="mono text-xs accent">v1.4</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Serial -->
+          <section class="panel mt-6" id="serialSection">
+            <div class="panel-head">
+              <div>
+                <h2>Serial monitor</h2>
+                <p class="text-xs muted">Lab console. Try help, status, version, or mood.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="monitorBtn">Connect serial monitor</button>
+            </div>
+            <form id="cmdForm" class="flex flex-wrap gap-2" style="padding:0.75rem">
+              <input id="cmdInput" type="text" placeholder="Connect the serial monitor to send commands" disabled style="flex:1;min-width:12rem;background:transparent;border:none;outline:none;font-family:var(--font-mono);font-size:0.75rem" />
+              <select id="uartEnding" aria-label="Line ending" style="width:auto">
+                <option value="CRLF">CRLF</option>
+                <option value="LF" selected>LF</option>
+                <option value="NONE">None</option>
+              </select>
+              <button type="submit" class="btn btn-sm" id="sendBtn" disabled>Send</button>
+            </form>
+          </section>
+
+          <!-- Guide -->
+          <section class="mt-8" id="guideSection">
+            <h2>ESP32-C5 flashing guide</h2>
+            <p class="text-sm muted mt-1">Hardware prep and the browser checklist.</p>
+            <div class="grid gap-4 grid-3 mt-4">
+              <article class="panel panel-body">
+                <p class="mono text-xs accent">01</p>
+                <h3 class="mt-2">Connect the ESP32-C5 with a data cable</h3>
+                <p class="text-sm muted mt-2">Use a USB-C cable that carries data. Native USB-JTAG and CP2102 / CH340 bridges all work.</p>
+              </article>
+              <article class="panel panel-body">
+                <p class="mono text-xs accent">02</p>
+                <h3 class="mt-2">Enter the bootloader if auto-reset fails</h3>
+                <p class="text-sm muted mt-2">Hold BOOT, tap EN once, then release BOOT before connecting.</p>
+              </article>
+              <article class="panel panel-body">
+                <p class="mono text-xs accent">03</p>
+                <h3 class="mt-2">Flash from Chrome or Edge</h3>
+                <p class="text-sm muted mt-2">Choose a build, click Connect & flash, and wait for the green success line.</p>
+              </article>
+            </div>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container inner">
+        <p id="footerNote">CLTX4 · ESP32-C5 Web Serial flasher · Lab images only. Flash boards you own.</p>
+        <p><a href="admin.html">Admin panel</a></p>
+      </div>
+    </footer>
+
+    <!-- Notice modal -->
+    <div class="modal-backdrop hidden" id="noticeModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+        <div class="modal-head">
+          <div>
+            <h2 id="noticeTitle">Make sure you have the correct ESP32-C5 board</h2>
+            <p class="text-sm muted mt-2">
+              This lab image is built for the <strong class="ok">ESP32-C5-N16R8 DevKit</strong>.
+              Do <strong class="bad">not</strong> flash the <strong class="bad">DOIT ESPC5-32 (H4) DevKit</strong>.
+            </p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="closeNotice" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-primary" id="ackNotice">I have the N16R8</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zoom modal -->
+    <div class="modal-backdrop hidden" id="zoomModal">
+      <div class="modal modal-lg" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <div>
+            <h2 id="zoomTitle">Diagram</h2>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="closeZoom" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body diagram-wrap" id="zoomBody" style="min-height:20rem"></div>
+      </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

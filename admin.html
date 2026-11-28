@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CLTX4 Admin Studio</title>
+    <meta name="theme-color" content="#06120e" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,560;12..96,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container inner">
+        <a class="brand" href="index.html">
+          <span class="brand-mark">C4</span>
+          <span>
+            <span class="brand-name">CLTX4 Admin</span>
+            <span class="brand-sub" id="featureCount">100+ features</span>
+          </span>
+        </a>
+        <nav class="nav">
+          <a href="index.html">Public site</a>
+        </nav>
+      </div>
+    </header>
+
+    <div id="pinGate" class="container" style="max-width:24rem;padding:4rem 1rem">
+      <div class="panel panel-body">
+        <h1 style="font-size:1.35rem">Admin PIN</h1>
+        <p class="text-sm muted mt-2">Optional PIN set in Safety settings. Leave empty in defaults.</p>
+        <label class="field mt-4">PIN
+          <input type="password" id="pinInput" autocomplete="current-password" />
+        </label>
+        <button type="button" class="btn btn-primary btn-block mt-3" id="pinSubmit">Unlock</button>
+      </div>
+    </div>
+
+    <div id="adminApp" class="hidden">
+      <div class="stat-row container mt-4" id="metricsBar"></div>
+      <div class="admin-shell container" style="padding-left:0;padding-right:0;max-width:var(--max);margin:1rem auto 2rem;border:1px solid var(--line)">
+        <aside class="admin-sidebar" id="sideNav"></aside>
+        <div class="admin-main" id="adminMain"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden" style="position:fixed;bottom:1.25rem;right:1.25rem;z-index:80;padding:0.75rem 1rem;border:1px solid var(--line);background:var(--surface);font-size:0.85rem"></div>
+
+    <script src="js/data.js"></script>
+    <script src="js/admin.js"></script>
+  </body>
+</html>
