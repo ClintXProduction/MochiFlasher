@@ -1,348 +1,293 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CLTX4 — ESP32-C5 WebFlasher</title>
-    <meta name="description" content="CLTX4 flashes ESP32-C5 lab firmware from the browser. Inspect the pinout, pick a build, and run a Web Serial session." />
-    <meta name="theme-color" content="#06120e" />
-    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,560;12..96,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/styles.css" />
-  </head>
-  <body>
-    <header class="site-header">
-      <div class="container inner">
-        <button type="button" class="brand" data-nav="boards">
-          <span class="brand-mark" data-logo>C4</span>
-          <span>
-            <span class="brand-name" data-brand>CLTX4</span>
-            <span class="brand-sub">ESP32-C5</span>
-          </span>
-        </button>
-        <nav class="nav">
-          <button type="button" data-nav="boards" class="active">Boards & diagram</button>
-          <button type="button" data-nav="flasher">WebFlasher</button>
-          <a href="admin.html" id="adminLink">Admin</a>
-        </nav>
-      </div>
-    </header>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLTX4 Flasher</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.0.1/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#05070d;--card:#0c1220cc;--line:#1c2b47;--tx:#e6f1ff;--mut:#7f93b5;--a:#00f0ff;--b:#8b5cf6;--ok:#22ff99;--bad:#ff4d6d}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;min-height:100vh}
+canvas{position:fixed;inset:0;z-index:0}
+.wrap{position:relative;z-index:1;max-width:980px;margin:auto;padding:16px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:10px 0;gap:8px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:1.4rem;letter-spacing:2px;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs button,.btn{background:#0c1220;border:1px solid var(--line);color:var(--tx);padding:9px 16px;border-radius:10px;cursor:pointer;font-size:.9rem;transition:.25s}
+.tabs button.on,.btn:hover,.tabs button:hover{border-color:var(--a);box-shadow:0 0 14px #00f0ff55}
+.btn.pri{background:linear-gradient(90deg,var(--a),var(--b));color:#000;font-weight:700;border:0}
+.btn.del{color:var(--bad)}
+.hero{text-align:center;padding:36px 0 20px}
+.hero h1{font-size:clamp(2rem,8vw,3.6rem);background:linear-gradient(90deg,var(--a),var(--b),var(--a));background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 4s linear infinite}
+@keyframes flow{to{background-position:200%}}
+.hero p{color:var(--mut);margin-top:8px}
+.card{background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0;animation:up .5s both}
+@keyframes up{from{opacity:0;transform:translateY(16px)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.fw{position:relative;overflow:hidden;transition:.3s}
+.fw:hover{transform:translateY(-4px);border-color:var(--a);box-shadow:0 0 24px #00f0ff33}
+.fw h3{margin-bottom:4px}.tag{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:99px;border:1px solid var(--b);color:#c4b5fd;margin:2px 4px 8px 0}
+.fw p{color:var(--mut);font-size:.88rem;margin-bottom:12px}
+input,select,textarea{width:100%;background:#070b14;border:1px solid var(--line);color:var(--tx);padding:10px;border-radius:10px;margin:5px 0 10px;font-size:.95rem}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--a)}
+label{font-size:.8rem;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{text-align:center}.stat b{font-size:1.8rem;color:var(--a)}.stat span{display:block;color:var(--mut);font-size:.78rem}
+.banner{border-left:3px solid var(--ok);padding:10px 14px;background:#22ff9912;border-radius:8px;margin:10px 0}
+.warn{border-left:3px solid var(--bad);padding:10px 14px;background:#ff4d6d12;border-radius:8px;margin:10px 0;font-size:.88rem}
+#log{background:#000;border:1px solid var(--line);border-radius:10px;height:200px;overflow:auto;padding:10px;font:12px monospace;color:var(--ok);white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.hide{display:none}
+table{width:100%;border-collapse:collapse;font-size:.88rem}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.chip{background:#0c1220;border:1px solid var(--line);color:var(--mut);padding:5px 12px;border-radius:99px;cursor:pointer;font-size:.8rem;margin:0 6px 6px 0;transition:.2s}
+.chip.on{color:#000;background:var(--a);border-color:var(--a)}
+a.lk{display:block;color:inherit;text-decoration:none}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.mini{padding:6px 10px;font-size:.8rem}
+.sm{gap:6px}
+.dots{display:flex;gap:6px}.dot{width:18px;height:18px;border-radius:50%;border:2px solid #fff3;cursor:pointer;transition:.2s}.dot:hover{transform:scale(1.3)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,80px);background:#0c1220;border:1px solid var(--a);padding:10px 18px;border-radius:99px;z-index:9;transition:.3s;opacity:0}
+#toast.on{transform:translate(-50%,0);opacity:1}
+footer{text-align:center;color:var(--mut);font-size:.78rem;padding:24px 0}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="wrap">
+<nav>
+  <div class="logo">⚡ CLTX4</div>
+  <div class="tabs">
+    <button class="on" data-t="client">Flasher</button>
+    <button data-t="monitor">Serial Monitor</button>
+    <button data-t="links">Links</button>
+    <button data-t="admin">Admin</button>
+  </div>
+  <div class="dots" id="dots"></div>
+</nav>
 
-    <main class="page">
-      <div class="container">
-        <!-- BOARDS -->
-        <section class="view active" data-view="boards">
-          <div class="grid gap-4" style="grid-template-columns:1fr;margin-bottom:2rem">
-            <div class="grid gap-4" style="grid-template-columns:1fr" id="boardsTop">
-              <div class="panel">
-                <div class="panel-head">
-                  <div>
-                    <p class="mono text-xs accent">Supported target</p>
-                    <h1 style="font-size:1.5rem">ESP32-C5-N16R8 DevKit</h1>
-                  </div>
-                  <span class="badge badge-ok">Ready</span>
-                </div>
-                <div class="panel-body grid gap-3 grid-2">
-                  <div class="board-stamp ok">
-                    <div class="flex justify-between mb-4"><span class="accent mono">CPU</span><span class="badge badge-ok">Flash</span></div>
-                    <p><strong>ESP32-C5-N16R8</strong></p>
-                    <p class="text-xs muted mt-1">16 MB flash · Wi-Fi 6 · USB-C</p>
-                  </div>
-                  <div class="board-stamp no">
-                    <div class="flex justify-between mb-4"><span class="bad mono">CPU</span><span class="badge badge-bad">Skip</span></div>
-                    <p><strong>DOIT ESPC5-32 (H4)</strong></p>
-                    <p class="text-xs muted mt-1">Different map · do not flash</p>
-                  </div>
-                </div>
-              </div>
-              <div class="panel panel-body flex col justify-between">
-                <div>
-                  <p class="mono text-xs accent">Hardware ready?</p>
-                  <h2 class="mt-2" style="font-size:1.5rem">Open the CLTX4 WebFlasher</h2>
-                  <p class="text-sm muted mt-2">Launch the flasher to run the pre-loaded lab image — or walk the preview session with no hardware attached.</p>
-                </div>
-                <button type="button" class="btn btn-primary mt-4" id="openFlasher">Open WebFlasher</button>
-              </div>
-            </div>
-          </div>
+<!-- CLIENT -->
+<section id="client">
+  <div class="hero"><h1 id="ttl">CLTX4 Flasher</h1><p id="sub"></p></div>
+  <div id="ann"></div>
+  <div class="stats card">
+    <div class="stat"><b id="sF">0</b><span>Firmwares</span></div>
+    <div class="stat"><b id="sD">0</b><span>Flash clicks</span></div>
+    <div class="stat"><b id="sV">0</b><span>Visits</span></div>
+  </div>
+  <div id="support"></div>
+  <input id="q" placeholder="🔍 Search firmware…"><div id="chips"></div>
+  <div class="grid" id="list"></div>
+  <div class="card hide" id="flashBox">
+    <h3 id="fTitle"></h3>
+    <p style="color:var(--mut);margin:6px 0 12px">Connect your board via USB, click the button and choose the port.</p>
+    <div id="btnHost"></div>
+  </div>
+</section>
 
-          <h2>Boards & diagram</h2>
-          <p class="text-sm muted mt-1 mb-4">Pin maps for OLED, buttons, IR, and USB on the N16R8 lab board.</p>
-          <div class="flex flex-wrap gap-2 mb-3">
-            <button type="button" class="btn btn-sm active" data-diagram="full">Full wiring</button>
-            <button type="button" class="btn btn-sm" data-diagram="oled">0.96" OLED</button>
-            <button type="button" class="btn btn-sm" data-diagram="buttons">Buttons</button>
-            <button type="button" class="btn btn-sm" data-diagram="ir">IR TX & RX</button>
-            <button type="button" class="btn btn-sm" data-diagram="usb">USB</button>
-          </div>
-          <div class="panel">
-            <button type="button" class="diagram-wrap" id="diagramArt" style="width:100%;border:none;padding:0;cursor:zoom-in" aria-label="Zoom diagram"></button>
-            <div class="panel-head">
-              <div>
-                <p id="diagramTitle"><strong>Full wiring</strong></p>
-                <p class="mono text-xs muted" id="diagramSub"></p>
-              </div>
-              <button type="button" class="btn btn-sm" id="zoomDiagram">Zoom</button>
-            </div>
-            <div class="pin-grid" id="pinGrid"></div>
-          </div>
-        </section>
-
-        <!-- FLASHER -->
-        <section class="view" data-view="flasher">
-          <div id="announce" class="alert panel mb-4 hidden"></div>
-          <div class="flex col gap-3 mb-6" style="align-items:flex-start">
-            <div>
-              <p class="mono text-xs muted mb-2">
-                <span class="accent" id="creatorCredit">lab build</span> ·
-                <span>Target: ESP32-C5 RISC-V</span> ·
-                <span>Preview WebFlasher</span>
-              </p>
-              <h1 id="heroTitle">CLTX4 ESP32-C5 WebFlasher</h1>
-              <p class="muted mt-2" id="heroSub" style="max-width:40rem">
-                Flash pre-configured ESP32-C5 lab firmware from the browser. Inspect the pinout, pick a build, and run a session in one click.
-              </p>
-            </div>
-            <button type="button" class="btn btn-ghost" id="backBoards">← View boards & diagram</button>
-          </div>
-
-          <div class="grid gap-4 grid-flasher">
-            <!-- Left: flasher -->
-            <div class="panel">
-              <div class="panel-body">
-                <div class="flex flex-wrap justify-between gap-2 mb-3">
-                  <div class="tabs">
-                    <button type="button" data-source="cloud" class="active">Pre-loaded</button>
-                    <button type="button" data-source="local">Local .bin</button>
-                    <button type="button" data-source="ota">OTA .bin</button>
-                  </div>
-                  <button type="button" class="btn btn-ghost btn-sm" id="releaseCard">Release card</button>
-                </div>
-
-                <div id="cloudPane">
-                  <label class="field mb-3">Select firmware release
-                    <select id="fwSelect"></select>
-                  </label>
-                  <div id="firmwareCard" class="panel panel-elevated panel-body"></div>
-                </div>
-
-                <div id="localPane" class="hidden">
-                  <div class="dropzone" id="dropzone">
-                    <strong id="localName">Tap or drag a local ESP32-C5 .bin</strong>
-                    <p class="mono text-xs faint mt-1" id="localMeta">Merged image at 0x0, or app at 0x10000</p>
-                    <input type="file" id="fileInput" class="sr-only" accept=".bin,application/octet-stream" />
-                  </div>
-                  <label class="field mt-3">Flash offset
-                    <input type="text" id="offsetInput" value="0x0" />
-                  </label>
-                </div>
-
-                <div id="otaPane" class="hidden">
-                  <div class="panel panel-elevated panel-body text-sm muted">
-                    <p class="mono text-xs accent">Fixed by admin · read-only OTA</p>
-                    <p class="mt-2">No OTA image in this static build. Use a pre-loaded release or your own .bin.</p>
-                  </div>
-                </div>
-
-                <div class="grid grid-2 mt-4">
-                  <label class="field">Baud rate
-                    <select id="baudSelect">
-                      <option value="115200">115200 (default)</option>
-                      <option value="230400">230400</option>
-                      <option value="460800">460800</option>
-                      <option value="921600">921600</option>
-                    </select>
-                  </label>
-                  <label class="field">Flash size
-                    <select id="sizeSelect">
-                      <option>4MB</option>
-                      <option>8MB</option>
-                      <option selected>16MB</option>
-                    </select>
-                  </label>
-                  <label class="field">Mode
-                    <select id="modeSelect">
-                      <option value="dio">DIO</option>
-                      <option value="qio">QIO</option>
-                      <option value="dout">DOUT</option>
-                    </select>
-                  </label>
-                  <label class="field">Frequency
-                    <select id="freqSelect">
-                      <option value="40m">40 MHz</option>
-                      <option value="80m" selected>80 MHz</option>
-                    </select>
-                  </label>
-                </div>
-
-                <label class="checkbox-row mt-2" id="eraseRow">
-                  <input type="checkbox" id="eraseCheck" /> Erase flash before write
-                </label>
-
-                <div class="flex flex-wrap gap-2 mt-3">
-                  <button type="button" class="btn btn-primary" id="flashBtn">Connect & flash ESP32-C5</button>
-                  <button type="button" class="btn hidden" id="disconnectBtn">Disconnect</button>
-                  <button type="button" class="btn" id="boardCheck">Board check</button>
-                </div>
-
-                <div class="mt-4">
-                  <div class="flex justify-between mono text-xs faint mb-1">
-                    <span id="progressLabel">idle · 0%</span>
-                  </div>
-                  <div class="progress"><span id="progressBar"></span></div>
-                  <p class="text-xs muted mt-2" id="progressMsg">Ready to connect an ESP32-C5 over Web Serial.</p>
-                </div>
-
-                <div class="alert alert-warn mt-3 hidden" id="flashWarn">
-                  <span>⚠</span>
-                  <div>
-                    <strong class="warn">DO NOT REMOVE YOUR ESP32-C5 WHILE FLASHING</strong>
-                    <p class="text-xs mt-1">Keep the USB cable connected until the green success line.</p>
-                  </div>
-                </div>
-                <div class="alert alert-ok mt-3 hidden" id="flashOk" role="status">
-                  <span>✓</span>
-                  <div>
-                    <strong class="ok">SUCCESS — preview session finished</strong>
-                    <p class="text-xs mt-1">This preview does not erase or program a real board.</p>
-                  </div>
-                </div>
-              </div>
-              <div style="border-top:1px solid var(--line)">
-                <div class="flex justify-between items-center" style="padding:0.5rem 1rem;background:var(--elevated);border-bottom:1px solid var(--line)">
-                  <span class="mono text-xs muted">Flasher output</span>
-                  <button type="button" class="btn btn-ghost btn-sm" id="clearLog">Clear</button>
-                </div>
-                <div class="log" id="logBox"></div>
-              </div>
-            </div>
-
-            <!-- Middle: levels -->
-            <div class="panel" id="levelPanel">
-              <div class="panel-head">
-                <div>
-                  <h2>CLTX4 level & XP guide</h2>
-                  <p class="text-xs muted mt-1">Tagalog and English unlocks for the OLED buddy.</p>
-                </div>
-              </div>
-              <div class="panel-body">
-                <div class="flex flex-wrap gap-2 mb-3">
-                  <button type="button" class="btn btn-sm active" data-guide-lang="both">Both guides</button>
-                  <button type="button" class="btn btn-sm" data-guide-lang="tagalog">Tagalog</button>
-                  <button type="button" class="btn btn-sm" data-guide-lang="english">English</button>
-                </div>
-                <div id="levelGuides"></div>
-              </div>
-            </div>
-
-            <!-- Right: status -->
-            <div class="panel" id="statusPanel" style="border-color:rgb(0 230 118 / 0.35)">
-              <div class="panel-head">
-                <div>
-                  <h2>Lab status</h2>
-                  <p class="text-xs muted mt-1">Local preview tally only. Nothing is uploaded.</p>
-                </div>
-              </div>
-              <div class="face-box">
-                <div id="chipFace"></div>
-                <p class="mono text-xs accent" id="macLine">ESP32-C5 target</p>
-                <p class="text-xs muted" id="sessionCount">0 preview sessions</p>
-              </div>
-              <div class="panel-head" style="border-top:1px solid var(--line);border-bottom:none">
-                <span class="mono text-xs faint">N16R8 only</span>
-                <span class="mono text-xs accent">v1.4</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Serial -->
-          <section class="panel mt-6" id="serialSection">
-            <div class="panel-head">
-              <div>
-                <h2>Serial monitor</h2>
-                <p class="text-xs muted">Lab console. Try help, status, version, or mood.</p>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" id="monitorBtn">Connect serial monitor</button>
-            </div>
-            <form id="cmdForm" class="flex flex-wrap gap-2" style="padding:0.75rem">
-              <input id="cmdInput" type="text" placeholder="Connect the serial monitor to send commands" disabled style="flex:1;min-width:12rem;background:transparent;border:none;outline:none;font-family:var(--font-mono);font-size:0.75rem" />
-              <select id="uartEnding" aria-label="Line ending" style="width:auto">
-                <option value="CRLF">CRLF</option>
-                <option value="LF" selected>LF</option>
-                <option value="NONE">None</option>
-              </select>
-              <button type="submit" class="btn btn-sm" id="sendBtn" disabled>Send</button>
-            </form>
-          </section>
-
-          <!-- Guide -->
-          <section class="mt-8" id="guideSection">
-            <h2>ESP32-C5 flashing guide</h2>
-            <p class="text-sm muted mt-1">Hardware prep and the browser checklist.</p>
-            <div class="grid gap-4 grid-3 mt-4">
-              <article class="panel panel-body">
-                <p class="mono text-xs accent">01</p>
-                <h3 class="mt-2">Connect the ESP32-C5 with a data cable</h3>
-                <p class="text-sm muted mt-2">Use a USB-C cable that carries data. Native USB-JTAG and CP2102 / CH340 bridges all work.</p>
-              </article>
-              <article class="panel panel-body">
-                <p class="mono text-xs accent">02</p>
-                <h3 class="mt-2">Enter the bootloader if auto-reset fails</h3>
-                <p class="text-sm muted mt-2">Hold BOOT, tap EN once, then release BOOT before connecting.</p>
-              </article>
-              <article class="panel panel-body">
-                <p class="mono text-xs accent">03</p>
-                <h3 class="mt-2">Flash from Chrome or Edge</h3>
-                <p class="text-sm muted mt-2">Choose a build, click Connect & flash, and wait for the green success line.</p>
-              </article>
-            </div>
-          </section>
-        </section>
-      </div>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container inner">
-        <p id="footerNote">CLTX4 · ESP32-C5 Web Serial flasher · Lab images only. Flash boards you own.</p>
-        <p><a href="admin.html">Admin panel</a></p>
-      </div>
-    </footer>
-
-    <!-- Notice modal -->
-    <div class="modal-backdrop hidden" id="noticeModal">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
-        <div class="modal-head">
-          <div>
-            <h2 id="noticeTitle">Make sure you have the correct ESP32-C5 board</h2>
-            <p class="text-sm muted mt-2">
-              This lab image is built for the <strong class="ok">ESP32-C5-N16R8 DevKit</strong>.
-              Do <strong class="bad">not</strong> flash the <strong class="bad">DOIT ESPC5-32 (H4) DevKit</strong>.
-            </p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="closeNotice" aria-label="Close">✕</button>
-        </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-primary" id="ackNotice">I have the N16R8</button>
-        </div>
-      </div>
+<!-- MONITOR -->
+<section id="monitor" class="hide">
+  <div class="card">
+    <h3>Serial Monitor</h3>
+    <div class="row" style="margin:10px 0">
+      <select id="baud" style="width:auto"><option>9600</option><option selected>115200</option><option>230400</option><option>921600</option></select>
+      <button class="btn pri" id="mConn">Connect</button>
+      <button class="btn" id="mClr">Clear</button>
     </div>
+    <div id="log">Not connected.</div>
+    <div class="row" style="margin-top:10px"><input id="mIn" placeholder="Send command…" style="flex:1;margin:0"><button class="btn" id="mSend">Send</button></div>
+  </div>
+</section>
 
-    <!-- Zoom modal -->
-    <div class="modal-backdrop hidden" id="zoomModal">
-      <div class="modal modal-lg" role="dialog" aria-modal="true">
-        <div class="modal-head">
-          <div>
-            <h2 id="zoomTitle">Diagram</h2>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="closeZoom" aria-label="Close">✕</button>
-        </div>
-        <div class="modal-body diagram-wrap" id="zoomBody" style="min-height:20rem"></div>
-      </div>
+<!-- LINKS -->
+<section id="links" class="hide">
+  <div class="hero" style="padding:20px 0"><h1 style="font-size:2.2rem">My Projects</h1><p>Jump to my other websites and IoT projects</p></div>
+  <div class="grid" id="lnks"></div>
+</section>
+
+<!-- ADMIN -->
+<section id="admin" class="hide">
+  <div class="card" id="login">
+    <h3>🔐 Admin Login</h3>
+    <label>Email</label><input type="email" id="em" placeholder="admin email"><label>Password</label><input type="password" id="pw" placeholder="Enter password">
+    <button class="btn pri" id="goLogin">Login</button>
+    <p id="lerr" style="color:var(--bad);margin-top:8px"></p>
+  </div>
+  <div id="panel" class="hide">
+    <div class="row" style="justify-content:space-between;align-items:center"><h3>Admin Dashboard</h3><button class="btn" id="logout">Logout</button></div>
+    <div class="card">
+      <h3 id="formT">Add Firmware</h3>
+      <input type="hidden" id="eid">
+      <label>Name</label><input id="fn" placeholder="e.g. Smart Relay">
+      <label>Version</label><input id="fv" placeholder="1.0.0">
+      <label>Chip</label>
+      <select id="fc"><option>ESP32</option><option>ESP32-S2</option><option>ESP32-S3</option><option>ESP32-C3</option><option>ESP8266</option></select>
+      <label>Upload .bin file (merged bin, offset 0)</label><input type="file" id="ff" accept=".bin"><label>…or paste a .bin URL</label><input id="fu" placeholder="https://… (optional if you upload)">
+      <label>Description</label><textarea id="fd" rows="2"></textarea>
+      <div class="row"><button class="btn pri" id="save">Save</button><button class="btn" id="cancel">Cancel</button></div>
     </div>
+    <div class="card"><h3>Firmwares</h3><div style="overflow:auto"><table id="tbl"></table></div></div>
+    <div class="card">
+      <h3>Announcement</h3>
+      <textarea id="an" rows="2" placeholder="Message shown to all clients…"></textarea>
+      <div class="row"><button class="btn pri" id="saveAn">Publish</button><button class="btn del" id="clrAn">Remove</button></div>
+    </div>
+    <div class="card">
+      <h3>Site Settings</h3>
+      <label>Site title</label><input id="st"><label>Tagline</label><input id="sg">
+      <button class="btn pri" id="saveSet">Save</button>
+    </div>
+    <div class="card">
+      <h3>Website Links</h3>
+      <div class="row"><input id="li" placeholder="Icon 🌐" style="width:90px"><input id="ln" placeholder="Name" style="flex:1"></div>
+      <input id="lu" placeholder="https://my-other-site.com">
+      <button class="btn pri" id="addL">Add link</button>
+      <div style="overflow:auto;margin-top:10px"><table id="ltbl"></table></div>
+    </div>
+    <div class="card">
+      <h3>Backup</h3>
+      <div class="row"><button class="btn" id="exp">Export JSON</button><button class="btn" id="resetS">Reset stats</button></div>
+    </div>
+    <div class="warn">Data is saved in Supabase and shared with every visitor.</div>
+  </div>
+</section>
+<footer>CLTX4 Flasher • IoT Projects</footer>
+<div id="toast"></div>
+</div>
 
-    <script src="js/data.js"></script>
-    <script src="js/app.js"></script>
-  </body>
-</html>
+<script>
+// ---- Supabase ----
+const SB_URL="https://sgdrksevxpkwmztbbppw.supabase.co";
+const SB_KEY="sb_publishable_i6jrOKNj9jRjSiv76MDczw_IdvtZypm";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sb=supabase.createClient(SB_URL,SB_KEY);
+let db={fw:[],links:[],set:{title:"CLTX4 Flasher",tagline:"",announcement:"",visits:0}};
+let q="",chipF="All";
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200)}
+
+async function loadAll(){
+  const [f,l,st]=await Promise.all([sb.from("firmware").select("*").order("id"),sb.from("links").select("*").order("id"),sb.from("settings").select("*").eq("id",1).maybeSingle()]);
+  const err=f.error||l.error||st.error;if(err)toast("Load error: "+err.message);
+  db.fw=f.data||[];db.links=l.data||[];if(st.data)db.set=st.data;
+  render();
+}
+function render(){
+  const s=db.set;
+  $("#ttl").textContent=s.title;$("#sub").textContent=s.tagline||"";document.title=s.title;
+  $("#st").value=s.title;$("#sg").value=s.tagline||"";$("#an").value=s.announcement||"";
+  $("#sF").textContent=db.fw.length;$("#sD").textContent=db.fw.reduce((a,f)=>a+(f.flashes||0),0);$("#sV").textContent=s.visits||0;
+  $("#ann").innerHTML=s.announcement?`<div class="banner">📢 ${esc(s.announcement)}</div>`:"";
+  $("#support").innerHTML=("serial" in navigator)?"":`<div class="warn">Your browser has no Web Serial. Use Chrome or Edge on desktop/Android.</div>`;
+  const shown=db.fw.filter(f=>(chipF==="All"||f.chip===chipF)&&(f.name+" "+(f.descr||"")).toLowerCase().includes(q));
+  $("#chips").innerHTML=["All",...new Set(db.fw.map(f=>f.chip))].map(c=>`<button class="chip ${c===chipF?"on":""}" onclick="setChip('${esc(c)}')">${esc(c)}</button>`).join("");
+  $("#list").innerHTML=shown.map((f,i)=>`<div class="card fw" style="animation-delay:${i*.08}s"><h3>${esc(f.name)}</h3><span class="tag">${esc(f.chip)}</span><span class="tag">v${esc(f.version)}</span><p>${esc(f.descr||"")}</p><div class="row sm"><button class="btn pri" onclick="pick(${f.id})">Install</button><a class="btn mini" href="${esc(f.url)}" download>⬇ .bin</a><button class="btn mini" onclick="share(${f.id})">🔗</button></div></div>`).join("")||"<p>No firmware found.</p>";
+  $("#lnks").innerHTML=db.links.map((l,i)=>`<a class="card fw lk" style="animation-delay:${i*.08}s" href="${esc(l.url)}" target="_blank" rel="noopener"><div style="font-size:2rem">${esc(l.icon||"🌐")}</div><h3>${esc(l.name)}</h3><p>${esc(l.url)}</p></a>`).join("")||"<p>No links yet.</p>";
+  $("#ltbl").innerHTML=db.links.map(l=>`<tr><td>${esc(l.icon||"🌐")} ${esc(l.name)}</td><td><button class="btn del" onclick="delL(${l.id})">✕</button></td></tr>`).join("");
+  $("#tbl").innerHTML="<tr><th>Name</th><th>Ver</th><th>Chip</th><th>Flashes</th><th></th></tr>"+db.fw.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.version)}</td><td>${esc(f.chip)}</td><td>${f.flashes||0}</td><td><button class="btn" onclick="edit(${f.id})">Edit</button> <button class="btn del" onclick="del(${f.id})">✕</button></td></tr>`).join("");
+}
+window.setChip=c=>{chipF=c;render()};
+window.share=id=>{try{navigator.clipboard.writeText(location.href.split("#")[0]+"#fw-"+id);toast("Link copied")}catch(e){toast("Copy failed")}};
+window.pick=id=>{
+  const f=db.fw.find(x=>x.id===id);if(!f)return;
+  const url=new URL(f.url,location.href).href;
+  const manifest={name:f.name,version:f.version,new_install_prompt_erase:true,builds:[{chipFamily:f.chip,parts:[{path:url,offset:0}]}]};
+  const m=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/json"}));
+  $("#fTitle").textContent=`Install: ${f.name} v${f.version}`;
+  $("#btnHost").innerHTML=`<esp-web-install-button manifest="${m}"><button slot="activate" class="btn pri">⚡ Connect & Flash</button><span slot="unsupported">Browser not supported.</span></esp-web-install-button>`;
+  $("#flashBox").classList.remove("hide");$("#flashBox").scrollIntoView({behavior:"smooth"});
+  sb.rpc("add_flash",{fid:id}).then(()=>{});f.flashes=(f.flashes||0)+1;render();
+};
+
+// ---- Admin ----
+const setAuth=v=>{$("#login").classList.toggle("hide",v);$("#panel").classList.toggle("hide",!v)};
+$("#goLogin").onclick=async()=>{
+  const{error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+  if(error){$("#lerr").textContent=error.message;return}
+  $("#pw").value="";$("#lerr").textContent="";setAuth(true);toast("Welcome, admin");
+};
+$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#goLogin").click()};
+$("#logout").onclick=async()=>{await sb.auth.signOut();setAuth(false)};
+const clear=()=>{["eid","fn","fv","fu","fd","ff"].forEach(i=>$("#"+i).value="");$("#formT").textContent="Add Firmware"};
+$("#cancel").onclick=clear;
+$("#save").onclick=async()=>{
+  const btn=$("#save");btn.disabled=true;btn.textContent="Saving…";
+  try{
+    let url=$("#fu").value.trim();const file=$("#ff").files[0];
+    if(file){
+      const path=Date.now()+"-"+file.name.replace(/[^\w.\-]/g,"_");
+      const{error}=await sb.storage.from("firmware").upload(path,file,{upsert:true});if(error)throw error;
+      url=sb.storage.from("firmware").getPublicUrl(path).data.publicUrl;
+    }
+    const o={name:$("#fn").value.trim(),version:$("#fv").value.trim()||"1.0.0",chip:$("#fc").value,url,descr:$("#fd").value.trim()};
+    if(!o.name||!o.url)throw new Error("Name and a .bin file or URL are required");
+    const id=+$("#eid").value;
+    const r=id?await sb.from("firmware").update(o).eq("id",id):await sb.from("firmware").insert(o);
+    if(r.error)throw r.error;
+    clear();await loadAll();toast("Saved");
+  }catch(e){alert(e.message)}
+  btn.disabled=false;btn.textContent="Save";
+};
+window.edit=id=>{const f=db.fw.find(x=>x.id===id);$("#eid").value=id;$("#fn").value=f.name;$("#fv").value=f.version;$("#fc").value=f.chip;$("#fu").value=f.url;$("#fd").value=f.descr||"";$("#formT").textContent="Edit Firmware";scrollTo({top:0,behavior:"smooth"})};
+window.del=async id=>{if(!confirm("Delete?"))return;const r=await sb.from("firmware").delete().eq("id",id);if(r.error)return alert(r.error.message);await loadAll()};
+$("#addL").onclick=async()=>{
+  const n=$("#ln").value.trim(),u=$("#lu").value.trim();
+  if(!n||!/^https?:\/\//i.test(u))return alert("Name and full http(s) URL required");
+  const r=await sb.from("links").insert({name:n,url:u,icon:$("#li").value.trim()||"🌐"});
+  if(r.error)return alert(r.error.message);
+  ["ln","lu","li"].forEach(i=>$("#"+i).value="");await loadAll();toast("Link added");
+};
+window.delL=async id=>{const r=await sb.from("links").delete().eq("id",id);if(r.error)return alert(r.error.message);await loadAll()};
+$("#saveSet").onclick=async()=>{const r=await sb.from("settings").update({title:$("#st").value.trim()||"CLTX4 Flasher",tagline:$("#sg").value.trim()}).eq("id",1);if(r.error)return alert(r.error.message);await loadAll();toast("Saved")};
+$("#saveAn").onclick=async()=>{const r=await sb.from("settings").update({announcement:$("#an").value.trim()}).eq("id",1);if(r.error)return alert(r.error.message);await loadAll();toast("Published")};
+$("#clrAn").onclick=async()=>{$("#an").value="";await sb.from("settings").update({announcement:""}).eq("id",1);await loadAll()};
+$("#resetS").onclick=async()=>{if(!confirm("Reset all stats?"))return;await sb.from("settings").update({visits:0}).eq("id",1);await sb.from("firmware").update({flashes:0}).neq("id",0);await loadAll();toast("Stats reset")};
+$("#exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"}));a.download="cltx4-backup.json";a.click()};
+
+// Serial monitor
+let port,writer,reading=false;
+const log=t=>{const l=$("#log");l.textContent+=t;l.scrollTop=l.scrollHeight};
+$("#mClr").onclick=()=>$("#log").textContent="";
+$("#mConn").onclick=async()=>{
+  if(port){reading=false;try{await port.close()}catch(e){}port=null;$("#mConn").textContent="Connect";return}
+  if(!("serial" in navigator))return alert("Web Serial not supported");
+  try{
+    port=await navigator.serial.requestPort();await port.open({baudRate:+$("#baud").value});
+    writer=port.writable.getWriter();$("#mConn").textContent="Disconnect";$("#log").textContent="";reading=true;
+    const dec=new TextDecoderStream();port.readable.pipeTo(dec.writable);const r=dec.readable.getReader();
+    while(reading){const{value,done}=await r.read();if(done)break;log(value)}
+  }catch(e){log("\n[error] "+e.message)}
+};
+const send=async()=>{if(!writer)return;await writer.write(new TextEncoder().encode($("#mIn").value+"\n"));$("#mIn").value=""};
+$("#mSend").onclick=send;$("#mIn").onkeydown=e=>{if(e.key==="Enter")send()};
+
+// Animated background: connected particles
+const c=$("#bg"),x=c.getContext("2d");let P=[];var AC="#00f0ff";
+function size(){c.width=innerWidth;c.height=innerHeight;P=Array.from({length:Math.min(90,innerWidth/12|0)},()=>({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.6,vy:(Math.random()-.5)*.6}))}
+addEventListener("resize",size);size();
+(function loop(){
+  x.clearRect(0,0,c.width,c.height);
+  for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>c.width)p.vx*=-1;if(p.y<0||p.y>c.height)p.vy*=-1;
+    x.fillStyle=AC;x.fillRect(p.x,p.y,2,2)}
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
+    const d=Math.hypot(P[i].x-P[j].x,P[i].y-P[j].y);
+    if(d<120){x.strokeStyle=`rgba(139,92,246,${1-d/120})`;x.lineWidth=.6;x.beginPath();x.moveTo(P[i].x,P[i].y);x.lineTo(P[j].x,P[j].y);x.stroke()}}
+  requestAnimationFrame(loop);
+})();
+
+// --- theme + startup ---
+$("#q").oninput=e=>{q=e.target.value.toLowerCase();render()};
+const TH=[["#00f0ff","#8b5cf6"],["#22ff99","#06b6d4"],["#ff4d9d","#f59e0b"],["#f43f5e","#8b5cf6"]];
+window.applyTheme=i=>{const t=TH[i]||TH[0];const r=document.documentElement.style;r.setProperty("--a",t[0]);r.setProperty("--b",t[1]);AC=t[0];try{localStorage.setItem("cltx4theme",i)}catch(e){}};
+$("#dots").innerHTML=TH.map((t,i)=>`<span class="dot" style="background:${t[0]}" onclick="applyTheme(${i})"></span>`).join("");
+try{applyTheme(+localStorage.getItem("cltx4theme")||0)}catch(e){}
+(async()=>{
+  const{data}=await sb.auth.getSession();setAuth(!!data.session);
+  await loadAll();
+  if(!sessionStorage.getItem("seen")){sessionStorage.setItem("seen","1");sb.rpc("add_visit").then(()=>{});db.set.visits=(db.set.visits||0)+1;render()}
+  if(location.hash.startsWith("#fw-"))pick(+location.hash.slice(4));
+})();
+</script>
+</body>
+  </html>
+  
