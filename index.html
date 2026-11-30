@@ -199,6 +199,12 @@ window.pick=id=>{
   sb.rpc("add_flash",{fid:id}).then(()=>{});f.flashes=(f.flashes||0)+1;render();
 };
 
+// ---- Tabs ----
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  ["client","monitor","links","admin"].forEach(t=>$("#"+t).classList.toggle("hide",t!==b.dataset.t));
+});
+
 // ---- Admin ----
 const setAuth=v=>{$("#login").classList.toggle("hide",v);$("#panel").classList.toggle("hide",!v)};
 $("#goLogin").onclick=async()=>{
@@ -289,5 +295,4 @@ try{applyTheme(+localStorage.getItem("cltx4theme")||0)}catch(e){}
 })();
 </script>
 </body>
-  </html>
-  
+</html>
