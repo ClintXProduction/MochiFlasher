@@ -78,6 +78,7 @@ label{font-size:.78rem;color:var(--mut)}
     <span id="dots" class="row" style="gap:5px"></span>
   </nav>
 </header>
+<div id="acct" class="mut" style="font-size:.75rem"></div>
 
 <main id="v-shop">
   <div class="hero"><h1 id="ttl">CLTX4 Shop</h1><p class="mut" id="sub"></p></div>
@@ -130,11 +131,11 @@ const ov=(id,on)=>$(id).classList.toggle("on",!!on);
 /* ---------- data ---------- */
 async function loadProducts(){
   const [r,v]=await Promise.all([sb.from("products").select("*").order("id",{ascending:false}),sb.from("reviews").select("*").order("id",{ascending:false})]);
-  if(r.error)toast(r.error.message);S.products=r.data||[];S.rev=v.data||[];
+  if(r.error){S.err=r.error.message;toast(r.error.message)}else S.err="";S.products=r.data||[];S.rev=v.data||[];
   for(const id of Object.keys(S.cart))if(!S.products.find(p=>p.id==id))delete S.cart[id];
   renderShop();updCart();
 }
-async function loadSettings(){const r=await sb.from("shop_settings").select("*").eq("id",1).maybeSingle();if(r.data)S.set=r.data;renderShop()}
+async function loadSettings(){const r=await sb.from("shop_settings").select("*").eq("id",1).maybeSingle();if(r.error)S.err=r.error.message;if(r.data)S.set=r.data;renderShop()}
 const rv=id=>{const l=S.rev.filter(x=>x.product_id===id);return{n:l.length,avg:l.length?l.reduce((a,x)=>a+x.rating,0)/l.length:0}};
 const stars=n=>"★".repeat(Math.round(n))+"☆".repeat(5-Math.round(n));
 const mask=e=>(e||"user").split("@")[0].slice(0,3)+"***";
@@ -148,7 +149,7 @@ function renderShop(){
   $("#bWish").classList.toggle("on",S.onlyW);
   let l=S.products.filter(p=>p.active&&(S.cat==="All"||(p.category||"General")===S.cat)&&(p.name+" "+(p.description||"")).toLowerCase().includes(S.q)&&(!S.onlyW||S.wish.includes(p.id)));
   const so={lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,az:(a,b)=>a.name.localeCompare(b.name),new:(a,b)=>b.id-a.id,top:(a,b)=>rv(b.id).avg-rv(a.id).avg,hot:(a,b)=>(b.featured?1:0)-(a.featured?1:0)||b.id-a.id}[S.sort];l.sort(so);
-  $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${p.image_url?`<img src="${esc(p.image_url)}" loading="lazy" alt="">`:"🛒"}</div><b>${p.featured?"🔥 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||'<p class="mut">No products found.</p>';
+  $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${p.image_url?`<img src="${esc(p.image_url)}" loading="lazy" alt="">`:"🛒"}</div><b>${p.featured?"🔥 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||(S.err?`<div class="banner" style="border-color:#ff4d6d">⚠ Database error: ${esc(S.err)}</div>`:'<p class="mut">No products found.</p>');
 }
 $("#q").oninput=e=>{S.q=e.target.value.toLowerCase();renderShop()};
 $("#sort").onchange=e=>{S.sort=e.target.value;renderShop()};
@@ -206,7 +207,7 @@ window.doAuth=async()=>{
 async function setUser(u){
   S.user=u;S.admin=false;
   if(u){const r=await sb.from("admins").select("email").maybeSingle();S.admin=!!r.data}
-  $("#nAuth").textContent=u?"Logout":"Login";$("#nOrd").classList.toggle("hide",!u);$("#nAdm").classList.toggle("hide",!S.admin);
+  $("#acct").textContent=u?`👤 ${u.email} • ${S.admin?"admin ✓":"customer (not admin)"}`:"";$("#nAuth").textContent=u?"Logout":"Login";$("#nOrd").classList.toggle("hide",!u);$("#nAdm").classList.toggle("hide",!S.admin);
   if(!u&&(S.view==="orders"||S.view==="admin"))go("shop");
   await loadProducts();if(S.view==="cart")renderCart();
 }
@@ -305,6 +306,14 @@ const TH=[["#ff2d4a","#ff7a18"],["#00f0ff","#8b5cf6"],["#22e58f","#06b6d4"],["#f
 window.applyTheme=i=>{const t=TH[i]||TH[0],r=document.documentElement.style;r.setProperty("--a",t[0]);r.setProperty("--b",t[1]);AC=t[0];sv("c4theme",i)};
 $("#dots").innerHTML=TH.map((t,i)=>`<span class="dot" style="background:${t[0]}" onclick="applyTheme(${i})"></span>`).join("");
 applyTheme(ld("c4theme",0));
+
+/* ---------- live alerts ---------- */
+let lastSt={},lastN=null;
+setInterval(async()=>{
+  if(!S.user)return;
+  if(S.admin){const r=await sb.from("orders").select("id",{count:"exact",head:true});if(r.count!=null){if(lastN!==null&&r.count>lastN){toast("🔔 New order received!");try{navigator.vibrate(200)}catch(e){}if(S.view==="admin")loadAdmin()}lastN=r.count}}
+  else{const r=await sb.from("orders").select("id,status").eq("user_id",S.user.id);(r.data||[]).forEach(o=>{if(lastSt[o.id]&&lastSt[o.id]!==o.status)toast(`📦 Order #${o.id} is now ${o.status}`);lastSt[o.id]=o.status})}
+},30000);
 
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
