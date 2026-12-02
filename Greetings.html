@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CLTX4 GREET V3</title>
+<style>
+:root{--bg:#0f0b1f;--card:#1b1535;--tx:#f5f2ff;--mut:#a69fc8;--ac:#ff5fa2;--ac2:#7c5cff;--bd:#2e2653}
+@media (prefers-color-scheme:light){:root{--bg:#f6f3ff;--card:#fff;--tx:#1d1736;--mut:#6b6490;--bd:#e3dcff}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+a{color:inherit;text-decoration:none}
+nav{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--bd)}
+nav b{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;color:transparent;font-size:20px}
+nav a{margin-left:14px;color:var(--mut)}
+main{max-width:920px;margin:auto;padding:24px 18px}
+h1{font-size:clamp(30px,6vw,52px);margin:.3em 0}
+.btn{display:inline-block;border:0;cursor:pointer;padding:12px 20px;border-radius:12px;color:#fff;font-weight:600;font-size:15px;background:linear-gradient(90deg,var(--ac),var(--ac2))}
+.btn.alt{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:18px 0}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;text-align:center;cursor:pointer}
+.tile span{font-size:34px;display:block}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+label{display:block;margin:12px 0 4px;color:var(--mut);font-size:13px}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit}
+textarea{min-height:90px}
+.chk{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}.chk label{margin:0;display:flex;gap:6px;align-items:center;color:var(--tx)}.chk input{width:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:18px}
+.stat{font-size:32px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
+/* greeting */
+.g{border-radius:22px;padding:34px 22px;text-align:center;color:#fff;min-height:420px;position:relative;overflow:hidden}
+.g h2{font-size:clamp(26px,5vw,42px);margin:10px 0}
+.g p{font-size:19px;line-height:1.6;white-space:pre-wrap}
+.g img.ph{max-width:240px;width:70%;border-radius:18px;border:4px solid #fff8;margin:10px 0}
+.env{font-size:90px;cursor:pointer;animation:bob 1.5s infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.fx i{position:absolute;top:-40px;font-style:normal;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ac2);color:#fff;padding:10px 18px;border-radius:99px;display:none;z-index:99}
+#ck{position:fixed;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;z-index:90;box-shadow:0 8px 30px #0006}.bar{height:10px;border-radius:9px;background:linear-gradient(90deg,var(--ac),var(--ac2))}.pill{padding:2px 9px;border-radius:99px;background:var(--bd);font-size:12px}.mut{color:var(--mut)}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+</style></head><body>
+<nav><a href="#/"><b>CLTX4 GREET</b> <small class="mut">V3</small></a><div><a href="#/create">Create ✨</a><a href="#/admin">Admin</a></div></nav>
+<main id="app"></main><div id="toast"></div><div class="fx" id="fx"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const T={
+birthday:["🎂","Birthday","linear-gradient(135deg,#ff9a3c,#ff3d77)","🎈"],
+christmas:["🎄","Christmas","linear-gradient(135deg,#0b8f4d,#b3122d)","❄️"],
+valentine:["💖","Valentine","linear-gradient(135deg,#ff4d8d,#8a2be2)","💖"],
+anniversary:["💍","Anniversary","linear-gradient(135deg,#c9a227,#8e2a5a)","✨"],
+graduation:["🎓","Graduation","linear-gradient(135deg,#1e3c9c,#12a1c9)","🎓"],
+thanks:["🙏","Thank You","linear-gradient(135deg,#17a589,#5b6bdf)","🌸"],
+newyear:["🎆","New Year","linear-gradient(135deg,#141e30,#6a3df0)","🎆"],
+mothers:["👩","Mother's Day","linear-gradient(135deg,#ff8fb1,#ffb86b)","🌷"],
+getwell:["🌻","Get Well","linear-gradient(135deg,#f6a800,#34b37c)","🌻"],
+custom:["✨","Custom","linear-gradient(135deg,#7c5cff,#ff5fa2)","⭐"]};
+const FONTS={Modern:"system-ui,sans-serif",Elegant:"Georgia,serif",Fun:"'Comic Sans MS',cursive",Typewriter:"'Courier New',monospace"};
+const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+/* ====== SUPABASE CONFIG (paste yours) ====== */
+const SB_URL="",SB_KEY=""; // e.g. https://xxxx.supabase.co , anon public key
+/* ====== COOKIES + TRACKING (consent only) ====== */
+const ck={get:n=>(document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"))||[])[1]&&decodeURIComponent(document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"))[1]),
+set:(n,v,d=365)=>document.cookie=n+"="+encodeURIComponent(v)+";max-age="+d*86400+";path=/;SameSite=Lax",del:n=>document.cookie=n+"=;max-age=0;path=/"};
+const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();
+const consent=()=>ck.get("cltx_consent")==="yes";
+function banner(){if(ck.get("cltx_consent"))return;const b=document.createElement("div");b.id="ck";
+b.innerHTML=`<b>🍪 Cookies &amp; usage info</b><p class="mut" style="margin:6px 0">We use a cookie to remember you and record which features you use (theme, names you type, device type). Nothing is sold. You can decline.</p><input id="ckn" placeholder="Your name (optional)" maxlength="40"><div class="row"><button class="btn" id="cka">Accept</button><button class="btn alt" id="ckd">Decline</button></div>`;
+document.body.appendChild(b);
+$("#cka").onclick=()=>{ck.set("cltx_consent","yes");ck.set("cltx_vid",uid());const n=$("#ckn").value.trim();if(n)ck.set("cltx_name",n);b.remove();track("visit")};
+$("#ckd").onclick=()=>{ck.set("cltx_consent","no",180);b.remove()}}
+const device=()=>/Mobi|Android|iPhone/i.test(navigator.userAgent)?"mobile":"desktop";
+async function track(event,x={}){if(!consent())return;
+const row={visitor_id:ck.get("cltx_vid"),visitor_name:ck.get("cltx_name")||null,event,device:device(),page:location.hash.slice(0,40)||"#/",referrer:document.referrer.slice(0,120)||null,lang:navigator.language,...x};
+log(event,row.recipient||"");
+if(!SB_URL)return;try{await fetch(SB_URL+"/rest/v1/events",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row),keepalive:true})}catch{}}
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s))));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",1800)}
+let audio=null,typer=null;
+function stop(){if(audio){audio.pause();audio=null}clearInterval(typer)}
+function fx(type,emoji){const f=$("#fx");const list={confetti:["🎉","🎊","✨","💛","💙"],hearts:["💖","💕","❤️"],snow:["❄️","❅","❆"],stars:["⭐","🌟","✨"],balloons:["🎈"],fireworks:["🎆","🎇","✨"]}[type]||[emoji];
+for(let i=0;i<40;i++){const e=document.createElement("i");e.textContent=list[i%list.length];e.style.left=Math.random()*100+"vw";e.style.fontSize=14+Math.random()*22+"px";e.style.animationDuration=3+Math.random()*4+"s";e.style.animationDelay=Math.random()*2+"s";f.appendChild(e);setTimeout(()=>e.remove(),9000)}}
+/* data */
+const log=(type,id)=>{const a=LS.get("cltx_log",[]);a.unshift({type,id,t:Date.now()});LS.set("cltx_log",a.slice(0,500))};
+/* views */
+function home(){$("#app").innerHTML=`<h1>Make a greeting <span style="color:var(--ac)">they'll remember.</span></h1>
+<p class="mut">Create, customize and share beautiful digital greetings with one link. Now with live preview, countdown unlock, QR codes, 10 themes and 6 effects.</p>
+<a class="btn" href="#/create">Create a Greeting →</a><div class="grid">${Object.entries(T).map(([k,v])=>`<a class="tile" href="#/create/${k}"><span>${v[0]}</span><b>${v[1]}</b></a>`).join("")}</div>`}
+function create(theme="birthday"){
+const o=T[theme]?theme:"birthday";
+$("#app").innerHTML=`<h2>Create your greeting</h2><div class="cols"><div>
+<label>Theme</label><select id="th">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${k==o?"selected":""}>${v[0]} ${v[1]}</option>`).join("")}</select>
+<label>Recipient</label><input id="to" placeholder="Their name" maxlength="40">
+<label>From</label><input id="fr" placeholder="Your name" maxlength="40">
+<label>Message</label><textarea id="msg" maxlength="600" placeholder="Write something from the heart..."></textarea>
+<label>Photo URL (optional)</label><input id="ph" placeholder="https://...jpg">
+<label>Music URL (optional .mp3)</label><input id="mu" placeholder="https://...mp3">
+<label>Font style</label><select id="fo">${Object.keys(FONTS).map(f=>`<option>${f}</option>`).join("")}</select>
+<label>Effect</label><select id="ef"><option value="confetti">🎉 Confetti</option><option value="hearts">💖 Hearts</option><option value="snow">❄️ Snow</option><option value="stars">⭐ Stars</option><option value="balloons">🎈 Balloons</option><option value="fireworks">🎆 Fireworks</option><option value="none">None</option></select>
+<label>Unlock date (optional — countdown until then)</label><input id="un" type="datetime-local">
+<div class="chk"><label><input type="checkbox" id="env" checked> ✉️ Envelope open animation</label><label><input type="checkbox" id="ty" checked> ⌨️ Typewriter text</label><label><input type="checkbox" id="an"> 📊 Ask analytics consent</label></div>
+<div class="row"><button class="btn" id="gen">Generate link ✨</button></div></div>
+<div><label>Live preview</label><div id="pv"></div></div></div><div id="out"></div>`;
+const g=()=>({th:$("#th").value,to:$("#to").value,fr:$("#fr").value,msg:$("#msg").value,ph:$("#ph").value,mu:$("#mu").value,fo:$("#fo").value,ef:$("#ef").value,un:$("#un").value,env:$("#env").checked,ty:$("#ty").checked,an:$("#an").checked});
+const pv=()=>{$("#pv").innerHTML=card(g(),true)};
+document.querySelectorAll("#app input,#app select,#app textarea").forEach(e=>e.addEventListener("input",pv));pv();
+$("#gen").onclick=()=>{const d=g();if(!d.msg.trim())return toast("Write a message first");
+const url=location.href.split("#")[0]+"#/g/"+enc(d);
+const n=LS.get("cltx_made",[]);n.unshift({to:d.to,th:d.th,t:Date.now()});LS.set("cltx_made",n);
+track('generate',{sender:d.fr||null,recipient:d.to||null,theme:d.th,effect:d.ef,has_photo:!!d.ph,has_music:!!d.mu,has_unlock:!!d.un,font:d.fo});
+const wa="https://wa.me/?text="+encodeURIComponent("A greeting for you 💌 "+url),fb="https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url);
+$("#out").innerHTML=`<div class="card" style="margin-top:20px"><b>Your link is ready 🎉</b><input id="lk" readonly value="${esc(url)}" style="margin-top:10px">
+<div class="row"><button class="btn" id="cp">Copy link</button><a class="btn alt" onclick="track('share',{channel:'whatsapp'})" href="${wa}" target="_blank">WhatsApp</a><a class="btn alt" href="${fb}" target="_blank">Facebook</a><a class="btn alt" href="${esc(url)}">Open it</a></div><div id="qr" style="margin-top:14px;background:#fff;padding:10px;display:inline-block;border-radius:10px"></div></div>`;
+try{new QRCode($("#qr"),{text:url,width:150,height:150})}catch{$("#qr").remove()}
+$("#cp").onclick=()=>{$("#lk").select();navigator.clipboard?.writeText(url);toast("Copied!")};$("#out").scrollIntoView({behavior:"smooth"})}}
+function card(d,preview){const t=T[d.th]||T.custom;
+return `<div class="g" style="background:${t[2]};font-family:${FONTS[d.fo]||FONTS.Modern}"><div style="font-size:54px">${t[0]}</div><h2>${t[1]} ${d.to?"for "+esc(d.to):""}</h2>
+${d.ph?`<img class="ph" src="${esc(d.ph)}" alt="" onerror="this.style.display='none'">`:""}<p class="msg">${esc(d.msg||"Your message appears here...")}</p>${d.fr?`<p>— ${esc(d.fr)}</p>`:""}</div>`}
+function view(code){stop();let d;try{d=dec(code)}catch{$("#app").innerHTML="<p>Invalid greeting link 😕</p>";return}
+const t=T[d.th]||T.custom,id=code.slice(0,12);
+const show=()=>{$("#app").innerHTML=card(d)+`<div class="row" style="justify-content:center"><button class="btn alt" id="rp">🔁 Replay</button>${d.mu?`<button class="btn alt" id="mt">🎶 Music</button>`:""}<a class="btn" href="#/create/${esc(d.th)}">Make your own</a></div>`;
+if(d.ef!="none")fx(d.ef,t[3]);
+if(d.ty){const p=$(".msg"),full=p.textContent;let i=0;p.textContent="";typer=setInterval(()=>{p.textContent=full.slice(0,++i);if(i>=full.length)clearInterval(typer)},35)}
+if(d.mu){audio=new Audio(d.mu);audio.loop=true;audio.play().catch(()=>{});$("#mt").onclick=()=>audio.paused?audio.play():audio.pause()}
+$("#rp").onclick=()=>view(code)};
+const open=()=>{track('open',{sender:d.fr||null,recipient:d.to||null,theme:d.th,effect:d.ef});
+if(d.env){$("#app").innerHTML=`<div class="g" style="background:${t[2]};display:flex;flex-direction:column;justify-content:center"><div class="env" id="ev">✉️</div><h2>A greeting for ${esc(d.to||"you")}</h2><p>Tap to open</p></div>`;$("#ev").onclick=show}else show()};
+if(d.un&&new Date(d.un)>new Date()){const tick=()=>{const ms=new Date(d.un)-new Date();if(ms<=0){clearInterval(iv);return open()}
+const s=Math.floor(ms/1e3);$("#app").innerHTML=`<div class="g" style="background:${t[2]};display:flex;flex-direction:column;justify-content:center"><div style="font-size:60px">🔒</div><h2>Opens in</h2><div class="stat">${Math.floor(s/86400)}d ${Math.floor(s%86400/3600)}h ${Math.floor(s%3600/60)}m ${s%60}s</div></div>`};tick();var iv=setInterval(tick,1000)}else open()}
+/* admin */
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+async function adminLocal(){stop();
+const hasPin=LS.get("cltx_pin",null);
+if(!sessionStorage.getItem("cltx_ok")){
+$("#app").innerHTML=`<div class="card" style="max-width:360px;margin:40px auto"><h2>🔐 Admin Login</h2><p class="mut">${hasPin?"Enter your PIN.":"First visit: set a PIN (4+ chars)."}</p><input id="pin" type="password" placeholder="PIN"><div class="row"><button class="btn" id="go">${hasPin?"Login →":"Set PIN →"}</button></div></div>`;
+$("#go").onclick=async()=>{const v=$("#pin").value;if(v.length<4)return toast("Too short");const h=await sha(v);
+if(!hasPin){LS.set("cltx_pin",h)}else if(h!==hasPin)return toast("Wrong PIN");sessionStorage.setItem("cltx_ok","1");admin()};return}
+const made=LS.get("cltx_made",[]),lg=LS.get("cltx_log",[]);
+const by={};made.forEach(m=>by[m.th]=(by[m.th]||0)+1);
+$("#app").innerHTML=`<h2>⚡ Dashboard</h2><div class="grid"><div class="card"><div class="stat">${made.length}</div>Greetings created</div><div class="card"><div class="stat">${lg.length}</div>Consented opens</div><div class="card"><div class="stat">${Object.keys(by).length}</div>Themes used</div></div>
+<div class="card"><b>By theme</b>${Object.entries(by).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="width:110px">${T[k]?.[0]||""} ${T[k]?.[1]||k}</span><div style="height:10px;border-radius:9px;background:linear-gradient(90deg,var(--ac),var(--ac2));width:${v/made.length*100}%"></div> ${v}</div>`).join("")||"<p class='mut'>No data yet.</p>"}</div>
+<div class="card" style="margin-top:14px"><b>Recent greetings</b><div style="overflow-x:auto"><table><tr><th>To</th><th>Theme</th><th>When</th></tr>${made.slice(0,15).map(m=>`<tr><td>${esc(m.to)||"—"}</td><td>${T[m.th]?.[0]||""} ${esc(m.th)}</td><td>${new Date(m.t).toLocaleString()}</td></tr>`).join("")}</table></div></div>
+<p class="mut">Note: this site is static, so stats cover this browser only.</p>
+<div class="row"><button class="btn alt" id="ex">⬇ Export JSON</button><button class="btn alt" id="cp2">🔑 Change PIN</button><button class="btn alt" id="lo">Logout</button><button class="btn alt" id="cl">🗑 Clear data</button></div>`;
+$("#ex").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({made,log:lg},null,2)],{type:"application/json"}));a.download="cltx4-data.json";a.click()};
+$("#lo").onclick=()=>{sessionStorage.removeItem("cltx_ok");admin()};
+$("#cl").onclick=()=>{if(confirm("Clear all local data?")){["cltx_made","cltx_log"].forEach(k=>localStorage.removeItem(k));admin()}};
+$("#cp2").onclick=async()=>{const v=prompt("New PIN (4+ chars)");if(v&&v.length>=4){LS.set("cltx_pin",await sha(v));toast("PIN changed")}}}
+async function admin(){if(!SB_URL)return adminLocal();stop();
+const tk=sessionStorage.getItem("cltx_tk");
+if(!tk){$("#app").innerHTML=`<div class="card" style="max-width:360px;margin:40px auto"><h2>🔐 Admin Login</h2><input id="em" type="email" placeholder="Admin email"><label></label><input id="pw" type="password" placeholder="Password"><div class="row"><button class="btn" id="go">Login →</button></div></div>`;
+$("#go").onclick=async()=>{const r=await fetch(SB_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("#em").value,password:$("#pw").value})});const j=await r.json();if(!j.access_token)return toast("Login failed");sessionStorage.setItem("cltx_tk",j.access_token);admin()};return}
+$("#app").innerHTML="<p>Loading…</p>";
+const r=await fetch(SB_URL+"/rest/v1/events?select=*&order=created_at.desc&limit=2000",{headers:{apikey:SB_KEY,Authorization:"Bearer "+tk}});
+if(!r.ok){sessionStorage.removeItem("cltx_tk");return admin()}
+const ev=await r.json();
+const cnt=(arr,f)=>{const o={};arr.forEach(x=>{const k=f(x);if(k)o[k]=(o[k]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+const gen=ev.filter(e=>e.event=="generate"),op=ev.filter(e=>e.event=="open");
+const vis=new Set(ev.map(e=>e.visitor_id)).size,today=ev.filter(e=>Date.now()-new Date(e.created_at)<864e5).length;
+const bars=l=>{const m=Math.max(1,...l.map(x=>x[1]));return l.slice(0,8).map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="width:120px;overflow:hidden">${esc(T[k]?T[k][0]+" "+T[k][1]:k)}</span><div class="bar" style="width:${v/m*55}%"></div> ${v}</div>`).join("")||"<span class='mut'>No data</span>"};
+const days=cnt(ev,e=>e.created_at.slice(0,10)).slice(0,7).reverse();
+window._ev=ev;
+$("#app").innerHTML=`<h2>⚡ CLTX4 Live Dashboard</h2>
+<div class="grid"><div class="card"><div class="stat">${vis}</div>Unique visitors</div><div class="card"><div class="stat">${gen.length}</div>Greetings made</div><div class="card"><div class="stat">${op.length}</div>Greetings opened</div><div class="card"><div class="stat">${today}</div>Events (24h)</div></div>
+<div class="cols"><div class="card"><b>🎨 Top themes</b>${bars(cnt(gen,e=>e.theme))}</div><div class="card"><b>✨ Top effects</b>${bars(cnt(gen,e=>e.effect))}</div>
+<div class="card"><b>👤 Top senders</b>${bars(cnt(gen,e=>e.sender||e.visitor_name))}</div><div class="card"><b>💌 Top recipients</b>${bars(cnt(gen,e=>e.recipient))}</div>
+<div class="card"><b>📱 Devices</b>${bars(cnt(ev,e=>e.device))}</div><div class="card"><b>📅 Last 7 days</b>${bars(days)}</div></div>
+<div class="card" style="margin-top:14px"><b>🕘 Activity feed</b><input id="q" placeholder="Search name, theme, event…" style="margin:10px 0"><div style="overflow-x:auto"><table id="tb"></table></div></div>
+<div class="row"><button class="btn alt" id="rf">🔄 Refresh</button><button class="btn alt" id="csv">⬇ CSV</button><button class="btn alt" id="lo">Logout</button></div>`;
+const draw=()=>{const q=$("#q").value.toLowerCase();$("#tb").innerHTML="<tr><th>When</th><th>Event</th><th>Who</th><th>Sender → Recipient</th><th>Theme</th><th>Device</th></tr>"+ev.filter(e=>JSON.stringify(e).toLowerCase().includes(q)).slice(0,60).map(e=>`<tr><td>${new Date(e.created_at).toLocaleString()}</td><td><span class="pill">${esc(e.event)}</span></td><td>${esc(e.visitor_name||(e.visitor_id||"").slice(0,6))}</td><td>${esc(e.sender||"—")} → ${esc(e.recipient||"—")}</td><td>${T[e.theme]?T[e.theme][0]:""} ${esc(e.theme||"")}</td><td>${esc(e.device||"")}</td></tr>`).join("")};draw();$("#q").oninput=draw;
+$("#rf").onclick=admin;$("#lo").onclick=()=>{sessionStorage.removeItem("cltx_tk");admin()};
+$("#csv").onclick=()=>{const k=Object.keys(ev[0]||{});const c=[k.join(",")].concat(ev.map(e=>k.map(x=>JSON.stringify(e[x]??"")).join(","))).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c],{type:"text/csv"}));a.download="cltx4-events.csv";a.click()}}
+/* router */
+function route(){stop();const h=location.hash.replace(/^#\/?/,"").split("/");
+if(h[0]=="create")create(h[1]);else if(h[0]=="g"&&h[1])view(h.slice(1).join("/"));else if(h[0]=="admin")admin();else home()}
+addEventListener("hashchange",route);route();banner();if(consent()&&!sessionStorage.getItem('v'))sessionStorage.setItem('v',1),track('visit');
+</script></body></html>
