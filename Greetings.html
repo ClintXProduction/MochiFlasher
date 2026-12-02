@@ -58,7 +58,7 @@ custom:["✨","Custom","linear-gradient(135deg,#7c5cff,#ff5fa2)","⭐"]};
 const FONTS={Modern:"system-ui,sans-serif",Elegant:"Georgia,serif",Fun:"'Comic Sans MS',cursive",Typewriter:"'Courier New',monospace"};
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 /* ====== SUPABASE CONFIG (paste yours) ====== */
-const SB_URL="https://zimaxfdivtlxzmphlntv.supabase.co",SB_KEY="https://zimaxfdivtlxzmphlntv.supabase.co"; // e.g. https://xxxx.supabase.co , anon public key
+const SB_URL="https://zimaxfdivtlxzmphlntv.supabase.co",SB_KEY="sb_publishable_gI3YC-jGC-7a7BdFRO6OiQ_BLsI1xPI"; // e.g. https://xxxx.supabase.co , anon public key
 /* ====== COOKIES + TRACKING (consent only) ====== */
 const ck={get:n=>(document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"))||[])[1]&&decodeURIComponent(document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"))[1]),
 set:(n,v,d=365)=>document.cookie=n+"="+encodeURIComponent(v)+";max-age="+d*86400+";path=/;SameSite=Lax",del:n=>document.cookie=n+"=;max-age=0;path=/"};
