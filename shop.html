@@ -71,6 +71,7 @@ label{font-size:.78rem;color:var(--mut)}
   </div>
   <nav>
     <button class="btn" id="nShop" onclick="go('shop')">Shop</button>
+    <button class="btn" onclick="ov('#ovTrack',1)">🔎 Track</button>
     <button class="btn hide" id="nOrd" onclick="go('orders')">My Orders</button>
     <button class="btn hide" id="nAdm" onclick="go('admin')">⚙ Admin</button>
     <button class="btn" onclick="ov('#ovCart',1);renderCart()">🛒<span class="cnt" id="cc">0</span></button>
@@ -111,6 +112,9 @@ label{font-size:.78rem;color:var(--mut)}
   <div class="row sp"><h3>Your Cart</h3><button class="btn sm" onclick="ov('#ovCart',0)">✕</button></div>
   <div id="cartBody"></div>
 </div></div>
+<div class="ov" id="ovDone"><div class="sheet" id="doneBody"></div></div>
+<div class="ov" id="ovPop"><div class="sheet" id="popBody"></div></div>
+<div class="ov" id="ovTrack"><div class="sheet"><div class="row sp"><h3>🔎 Track order</h3><button class="btn sm" onclick="ov('#ovTrack',0)">✕</button></div><label>Order number</label><input id="tid" type="number"><label>Phone used on the order</label><input id="tph"><button class="btn pri" style="width:100%" onclick="track()">Track</button><div id="tres" style="margin-top:10px"></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -123,7 +127,7 @@ const m=n=>CUR+Number(n||0).toFixed(2);
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let S={rev:[],myOrders:[],ofilt:"all",oq:"",user:null,admin:false,products:[],cart:ld("c4cart",{}),wish:ld("c4wish",[]),cat:"All",q:"",sort:"new",onlyW:false,set:{name:"CLTX4 Shop",tagline:"",announcement:"",ship_fee:0,free_over:0,pay_info:""},orders:[],coupons:[],pct:0,code:"",tab:"dash",signup:false,view:"shop"};
+let S={rev:[],myOrders:[],ofilt:"all",oq:"",user:null,admin:false,products:[],cart:ld("c4cart",{}),wish:ld("c4wish",[]),cat:"All",q:"",sort:"new",onlyW:false,set:{name:"CLTX4 Shop",tagline:"",announcement:"",ship_fee:0,free_over:0,pay_info:"",member_pct:0,open:true,pop_on:false,pop_ver:0},orders:[],coupons:[],pct:0,code:"",tab:"dash",signup:false,view:"shop"};
 const ST=["pending","confirmed","shipped","delivered","cancelled"];
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2600)}
 const ov=(id,on)=>$(id).classList.toggle("on",!!on);
@@ -135,7 +139,7 @@ async function loadProducts(){
   for(const id of Object.keys(S.cart))if(!S.products.find(p=>p.id==id))delete S.cart[id];
   renderShop();updCart();
 }
-async function loadSettings(){const r=await sb.from("shop_settings").select("*").eq("id",1).maybeSingle();if(r.error)S.err=r.error.message;if(r.data)S.set=r.data;renderShop()}
+async function loadSettings(){const r=await sb.from("shop_settings").select("*").eq("id",1).maybeSingle();if(r.error)S.err=r.error.message;if(r.data)S.set=r.data;renderShop();maybePop()}
 const rv=id=>{const l=S.rev.filter(x=>x.product_id===id);return{n:l.length,avg:l.length?l.reduce((a,x)=>a+x.rating,0)/l.length:0}};
 const stars=n=>"★".repeat(Math.round(n))+"☆".repeat(5-Math.round(n));
 const mask=e=>(e||"user").split("@")[0].slice(0,3)+"***";
@@ -143,7 +147,7 @@ const mask=e=>(e||"user").split("@")[0].slice(0,3)+"***";
 /* ---------- shop ---------- */
 function renderShop(){
   const s=S.set;$("#ttl").textContent=s.name;$("#sub").textContent=s.tagline||"";$("#brandN").textContent=(s.name||"CLTX4").split(" ")[0].toUpperCase();document.title=s.name;
-  $("#ann").innerHTML=(s.announcement?`<div class="banner">📢 ${esc(s.announcement)}</div>`:"")+(s.free_over>0?`<div class="banner">🚚 Free shipping on orders over ${m(s.free_over)}</div>`:"");
+  $("#ann").innerHTML=(s.open===false?'<div class="banner" style="border-color:#ff4d6d">🔒 Store is closed right now. Orders are paused.</div>':"")+(s.sale_end&&new Date(s.sale_end)>new Date()?`<div class="banner">⏰ <b>${esc(s.sale_text||"Flash sale")}</b> — ends in <span id="cd"></span></div>`:"")+(s.member_pct>0?`<div class="banner">⭐ Members get ${s.member_pct}% off — create a free account!</div>`:"")+(s.announcement?`<div class="banner">📢 ${esc(s.announcement)}</div>`:"")+(s.free_over>0?`<div class="banner">🚚 Free shipping on orders over ${m(s.free_over)}</div>`:"");
   const cats=["All",...new Set(S.products.map(p=>p.category||"General"))];
   $("#chips").innerHTML=cats.map(c=>`<button class="chip ${c===S.cat?"on":""}" onclick="S.cat=this.dataset.c;renderShop()" data-c="${esc(c)}">${esc(c)}</button>`).join("");
   $("#bWish").classList.toggle("on",S.onlyW);
@@ -168,31 +172,45 @@ function updCart(){$("#cc").textContent=Object.values(S.cart).reduce((a,b)=>a+b,
 window.add=id=>{const p=S.products.find(x=>x.id===id);if(!p)return;const q=(S.cart[id]||0)+1;if(q>p.stock)return toast("Only "+p.stock+" in stock");S.cart[id]=q;updCart();toast("Added: "+p.name)};
 window.qty=(id,d)=>{const p=S.products.find(x=>x.id==id);const q=(S.cart[id]||0)+d;if(q<=0)delete S.cart[id];else if(q>p.stock)return toast("Max stock reached");else S.cart[id]=q;updCart();renderCart()};
 const sub=()=>Object.entries(S.cart).reduce((a,[id,q])=>a+(S.products.find(p=>p.id==id)?.price||0)*q,0);
-function calc(){const st=sub(),after=st*(100-S.pct)/100,f=Number(S.set.free_over||0),fee=(f>0&&after>=f)?0:Number(S.set.ship_fee||0);return{st,after,fee,tot:after+fee}}
+function calc(){const st=sub(),mp=S.user?Number(S.set.member_pct||0):0,dp=Math.min(100,S.pct+mp),after=Math.round(st*(100-dp))/100,f=Number(S.set.free_over||0),fee=(f>0&&after>=f)?0:Number(S.set.ship_fee||0);return{st,after,fee,mp,tot:after+fee}}
 function renderCart(){
   const ids=Object.keys(S.cart);
   if(!ids.length){$("#cartBody").innerHTML='<p class="mut" style="padding:20px;text-align:center">Your cart is empty 🛒</p>';return}
   const c=calc(),pf=ld("c4prof",{}),f=Number(S.set.free_over||0);
   $("#cartBody").innerHTML=ids.map(id=>{const p=S.products.find(x=>x.id==id);return `<div class="ln"><span>${esc(p.name)}<br><span class="mut">${m(p.price)}</span></span><span class="row"><button class="btn sm" onclick="qty(${id},-1)">−</button>${S.cart[id]}<button class="btn sm" onclick="qty(${id},1)">+</button></span></div>`}).join("")+
   `<div class="row" style="margin-top:10px"><input id="cpn" placeholder="Coupon code" style="flex:1;margin:0" value="${esc(S.code)}"><button class="btn" onclick="applyC()">Apply</button></div>
-  <div class="ln"><span>Subtotal</span><span>${m(c.st)}</span></div>${S.pct?`<div class="ln"><span>Discount ${S.pct}%</span><span>−${m(c.st-c.after)}</span></div>`:""}
+  <div class="ln"><span>Subtotal</span><span>${m(c.st)}</span></div>${S.pct||c.mp?`<div class="ln"><span>Discount ${S.pct?S.pct+"% coupon":""}${S.pct&&c.mp?" + ":""}${c.mp?c.mp+"% member":""}</span><span>−${m(c.st-c.after)}</span></div>`:""}
   <div class="ln"><span>Shipping</span><span>${c.fee?m(c.fee):"Free"}</span></div>${f>0&&c.fee>0?`<p class="mut">Add ${m(f-c.after)} more for free shipping 🚚</p>`:""}
   <div class="ln"><b>Total</b><b class="price">${m(c.tot)}</b></div>
-  ${S.user?`<h4 style="margin-top:12px">Delivery details</h4><label>Full name</label><input id="cn" value="${esc(pf.n)}"><label>Phone</label><input id="cp" value="${esc(pf.ph)}"><label>Address</label><textarea id="ca" rows="2">${esc(pf.ad)}</textarea><label>Note (optional)</label><input id="cnote">
+  ${S.user?"":`<div class="banner">👤 Checking out as guest. <a href="#" onclick="ov('#ovCart',0);ov('#ovAuth',1);return false" style="color:var(--a)">Login / free account</a>${S.set.member_pct>0?` for ${S.set.member_pct}% off`:""}</div>`}
+  <h4 style="margin-top:12px">Delivery details</h4>${S.user?"":`<label>Email</label><input id="ce" type="email" placeholder="you@email.com">`}<label>Full name</label><input id="cn" value="${esc(pf.n)}"><label>Phone</label><input id="cp" value="${esc(pf.ph)}"><label>Address</label><textarea id="ca" rows="2">${esc(pf.ad)}</textarea><label>Note (optional)</label><input id="cnote">
   <label>Payment method</label><select id="pay" onchange="$('#payBox').classList.toggle('hide',this.value==='cod')"><option value="cod">💵 Cash on delivery / pickup</option><option value="transfer">📲 Bank / e-wallet transfer</option></select>
   <div id="payBox" class="hide card" style="margin:0 0 8px"><p style="white-space:pre-wrap;font-size:.85rem">${esc(S.set.pay_info||"Ask the seller for payment details.")}</p><label>Reference / transaction no.</label><input id="pref"></div>
-  <button class="btn pri" style="width:100%" onclick="order()">Place order</button>`:`<button class="btn pri" style="width:100%;margin-top:12px" onclick="ov('#ovCart',0);ov('#ovAuth',1)">Login to place order</button>`}`;
+  <button class="btn pri" style="width:100%" ${S.set.open===false?"disabled":""} onclick="order()">${S.set.open===false?"Store closed":"Place order"}</button>`;
 }
 window.applyC=async()=>{const c=$("#cpn").value.trim();if(!c){S.pct=0;S.code="";return renderCart()}const r=await sb.rpc("check_coupon",{c});S.pct=r.data||0;S.code=S.pct?c.toUpperCase():"";toast(S.pct?`Coupon applied: ${S.pct}% off`:"Invalid coupon");renderCart()};
 window.order=async()=>{
+  if(S.set.open===false)return toast("Store is closed right now");
   const items=Object.entries(S.cart).map(([id,qty])=>({id:+id,qty}));
-  const n=$("#cn").value.trim(),ph=$("#cp").value.trim(),ad=$("#ca").value.trim(),pay=$("#pay").value,ref=($("#pref")?.value||"").trim();
+  const n=$("#cn").value.trim(),ph=$("#cp").value.trim(),ad=$("#ca").value.trim(),pay=$("#pay").value,ref=($("#pref")?.value||"").trim(),em=S.user?S.user.email:($("#ce")?.value||"").trim();
   if(!n||!ph||!ad)return toast("Fill name, phone and address");
+  if(!S.user&&!/^\S+@\S+\.\S+$/.test(em))return toast("Enter a valid email");
   if(pay!=="cod"&&!ref)return toast("Enter your payment reference");
-  const r=await sb.rpc("place_order",{p_name:n,p_phone:ph,p_address:ad,p_note:$("#cnote").value.trim(),p_items:items,p_coupon:S.code,p_payment:pay,p_ref:ref});
+  const r=await sb.rpc("place_order",{p_name:n,p_phone:ph,p_address:ad,p_note:$("#cnote").value.trim(),p_items:items,p_coupon:S.code,p_payment:pay,p_ref:ref,p_email:em});
   if(r.error)return toast(r.error.message);
-  sv("c4prof",{n,ph,ad});S.cart={};S.pct=0;S.code="";updCart();ov("#ovCart",0);await loadProducts();toast("🎉 Order #"+r.data+" placed!");go("orders");
+  sv("c4prof",{n,ph,ad});S.cart={};S.pct=0;S.code="";updCart();ov("#ovCart",0);await loadProducts();
+  $("#doneBody").innerHTML=`<div style="text-align:center"><div style="font-size:3rem">🎉</div><h3>Order #${r.data} placed!</h3><p class="mut" style="margin:8px 0">${S.user?"Track it in My Orders.":"Save your order number and phone to track it with 🔎 Track."}</p><button class="btn pri" onclick="ov('#ovDone',0)${S.user?";go('orders')":""}">OK</button></div>`;ov("#ovDone",1);
 };
+window.track=async()=>{
+  const id=+$("#tid").value,ph=$("#tph").value.trim();if(!id||ph.replace(/\D/g,"").length<6)return toast("Enter order number and phone");
+  const r=await sb.rpc("track_order",{oid:id,ph});if(r.error)return toast(r.error.message);const o=r.data,fl=["pending","confirmed","shipped","delivered"];
+  $("#tres").innerHTML=!o?'<p class="mut">No order found. Check the number and phone.</p>':`<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="row" style="margin:8px 0">${o.status==="cancelled"?'<span class="tl">cancelled</span>':fl.map((x,i)=>`<span class="tl ${i<=fl.indexOf(o.status)?"on":""}">${x}</span>`).join("")}</div>${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}<div class="ln"><b>Total</b><b class="price">${m(o.total)}</b></div></div>`;
+};
+let popShown=false;
+function maybePop(){const x=S.set;if(popShown||!x.pop_on||!(x.pop_title||x.pop_body)||ld("c4pop",-1)===x.pop_ver)return;popShown=true;showPop()}
+window.showPop=()=>{const x=S.set;$("#popBody").innerHTML=`<div style="text-align:center"><div style="font-size:2.4rem">📣</div><h3>${esc(x.pop_title)}</h3><p style="margin:10px 0;white-space:pre-wrap">${esc(x.pop_body)}</p>${/^https?:\/\//i.test(x.pop_link||"")?`<a class="btn pri" href="${esc(x.pop_link)}" target="_blank" rel="noopener">Learn more</a> `:""}<button class="btn" onclick="closePop()">Close</button></div>`;ov("#ovPop",1)};
+window.closePop=()=>{sv("c4pop",S.set.pop_ver);ov("#ovPop",0)};
+setInterval(()=>{const e=$("#cd");if(!e)return;const t=new Date(S.set.sale_end)-new Date();if(t<=0){e.textContent="ended";return}const h=Math.floor(t/36e5),mi=Math.floor(t%36e5/6e4),se=Math.floor(t%6e4/1e3),z=n=>String(n).padStart(2,"0");e.textContent=`${h>=24?Math.floor(h/24)+"d ":""}${z(h%24)}:${z(mi)}:${z(se)}`},1000);
 
 /* ---------- auth ---------- */
 window.authBtn=async()=>{if(S.user){await sb.auth.signOut();toast("Logged out")}else ov("#ovAuth",1)};
@@ -238,7 +256,7 @@ async function loadAdmin(){
 window.tab=t=>{S.tab=t;admView()};
 function ordList(){
   const q=S.oq.toLowerCase();
-  return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
+  return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
 }
 function admView(){
   $("#admTabs").innerHTML=TABS.map(([k,l])=>`<button class="btn ${S.tab===k?"on":""}" onclick="tab('${k}')">${l}</button>`).join("");
@@ -255,7 +273,7 @@ function admView(){
     h=`<div class="row"><input placeholder="🔍 Search id, name, email, phone" value="${esc(S.oq)}" oninput="S.oq=this.value;$('#olist').innerHTML=ordList()" style="flex:1;min-width:150px"><select style="width:auto" onchange="S.ofilt=this.value;$('#olist').innerHTML=ordList()"><option>all</option>${ST.map(s=>`<option ${s===S.ofilt?"selected":""}>${s}</option>`).join("")}</select><button class="btn" onclick="csv()">⬇ CSV</button></div><div id="olist">${ordList()}</div>`;
   }else if(S.tab==="prods"){
     h=`<div class="card"><h4 id="pfT">Add product</h4><input type="hidden" id="pid"><label>Name</label><input id="pn"><div class="row"><div style="flex:1"><label>Price</label><input id="pp" type="number" step="0.01"></div><div style="flex:1"><label>Old price (sale)</label><input id="po" type="number" step="0.01"></div><div style="flex:1"><label>Stock</label><input id="ps" type="number"></div></div><label>Category</label><input id="pc" placeholder="Boards"><label>Description</label><textarea id="pd" rows="2"></textarea><label>Image (upload)</label><input id="pf" type="file" accept="image/*"><label>…or image URL</label><input id="pu"><label><input id="pfe" type="checkbox" style="width:auto"> 🔥 Featured</label><div class="row"><button class="btn pri" id="pSave" onclick="saveP()">Save</button><button class="btn" onclick="admView()">Cancel</button></div></div>`+
-    S.products.map(p=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("");
+    S.products.map(p=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("");
   }else if(S.tab==="cust"){
     const mp={};O.forEach(o=>{const k=o.email||o.user_id;const c=mp[k]||(mp[k]={email:o.email,name:o.customer_name,phone:o.phone,n:0,spent:0,last:o.created_at});c.n++;if(o.status!=="cancelled")c.spent+=Number(o.total)});
     h=Object.values(mp).sort((a,b)=>b.spent-a.spent).map((c,i)=>`<div class="card"><div class="row sp"><b>${i<3?["🥇","🥈","🥉"][i]+" ":""}${esc(c.name)}</b><b class="price">${m(c.spent)}</b></div><div class="mut">${esc(c.email)} • ${esc(c.phone)}<br>${c.n} order(s) • last ${new Date(c.last).toLocaleDateString()}</div></div>`).join("")||'<p class="mut">No customers yet.</p>';
@@ -264,7 +282,15 @@ function admView(){
   }else if(S.tab==="cpn"){
     h=`<div class="card"><h4>New coupon</h4><div class="row"><input id="cc1" placeholder="CODE" style="flex:1"><input id="cc2" type="number" placeholder="% off" style="width:90px"></div><button class="btn pri" onclick="addC()">Add</button></div>`+S.coupons.map(c=>`<div class="ln card"><span><b>${esc(c.code)}</b> • ${c.percent}% ${c.active?"":"(off)"}</span><span class="row"><button class="btn sm" onclick="togC('${esc(c.code)}',${!c.active})">${c.active?"Disable":"Enable"}</button><button class="btn sm del" onclick="delC('${esc(c.code)}')">✕</button></span></div>`).join("");
   }else{
-    const s=S.set;h=`<div class="card"><h4>Store settings</h4><label>Store name</label><input id="sn" value="${esc(s.name)}"><label>Tagline</label><input id="sg" value="${esc(s.tagline)}"><label>Announcement banner</label><textarea id="sa" rows="2">${esc(s.announcement)}</textarea><div class="row"><div style="flex:1"><label>Shipping fee</label><input id="sf" type="number" step="0.01" value="${s.ship_fee||0}"></div><div style="flex:1"><label>Free shipping over (0 = off)</label><input id="sfo" type="number" step="0.01" value="${s.free_over||0}"></div></div><label>Payment instructions (shown for transfers)</label><textarea id="spi" rows="3" placeholder="GCash 09xx… / Bank acct…">${esc(s.pay_info)}</textarea><button class="btn pri" onclick="saveS()">Save</button></div>`;
+    const s=S.set,tl=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16)};
+    h=`<div class="card"><h4>Store settings</h4><label>Store name</label><input id="sn" value="${esc(s.name)}"><label>Tagline</label><input id="sg" value="${esc(s.tagline)}"><label>Top banner text</label><textarea id="sa" rows="2">${esc(s.announcement)}</textarea>
+    <label><input id="sop" type="checkbox" style="width:auto" ${s.open===false?"":"checked"}> 🟢 Store open (untick to pause orders)</label>
+    <label>Member discount % (for logged-in customers)</label><input id="smp" type="number" value="${s.member_pct||0}">
+    <div class="row"><div style="flex:1"><label>Shipping fee</label><input id="sf" type="number" step="0.01" value="${s.ship_fee||0}"></div><div style="flex:1"><label>Free shipping over (0 = off)</label><input id="sfo" type="number" step="0.01" value="${s.free_over||0}"></div></div>
+    <label>Payment instructions (shown for transfers)</label><textarea id="spi" rows="3" placeholder="GCash 09xx… / Bank acct…">${esc(s.pay_info)}</textarea>
+    <h4 style="margin-top:8px">⏰ Flash sale countdown</h4><label>Sale text</label><input id="sst" value="${esc(s.sale_text)}"><label>Ends at (blank = off)</label><input id="sse" type="datetime-local" value="${s.sale_end?tl(s.sale_end):""}">
+    <button class="btn pri" onclick="saveS()">Save settings</button></div>
+    <div class="card"><h4>📣 Website announcement popup</h4><label><input id="pon" type="checkbox" style="width:auto" ${s.pop_on?"checked":""}> Show popup to visitors</label><label>Title</label><input id="pti" value="${esc(s.pop_title)}"><label>Message</label><textarea id="pbo" rows="3">${esc(s.pop_body)}</textarea><label>Button link (optional, https://…)</label><input id="pli" value="${esc(s.pop_link)}"><div class="row"><button class="btn pri" onclick="savePop()">Publish</button><button class="btn" onclick="showPop()">Preview saved</button></div><p class="mut">Publishing shows the popup once to every visitor again.</p></div>`;
   }
   $("#adm").innerHTML=h;
 }
@@ -284,12 +310,14 @@ window.saveP=async()=>{
   b.disabled=false;
 };
 window.editP=id=>{const p=S.products.find(x=>x.id===id);$("#pfT").textContent="Edit product";$("#pid").value=id;$("#pn").value=p.name;$("#pp").value=p.price;$("#po").value=p.old_price||"";$("#ps").value=p.stock;$("#pc").value=p.category||"";$("#pd").value=p.description||"";$("#pu").value=p.image_url||"";$("#pfe").checked=!!p.featured;scrollTo({top:0,behavior:"smooth"})};
+window.dupP=async id=>{const p=S.products.find(x=>x.id===id);const {id:_i,created_at,...c}=p;c.name+=" (copy)";done(await sb.from("products").insert(c),"Copied")};
 window.togP=async id=>{const p=S.products.find(x=>x.id===id);done(await sb.from("products").update({active:!p.active}).eq("id",id))};
 window.delP=async id=>{if(confirm("Delete product?"))done(await sb.from("products").delete().eq("id",id),"Deleted")};
 window.addC=async()=>{const c=$("#cc1").value.trim().toUpperCase(),p=+$("#cc2").value;if(!c||!(p>0&&p<=100))return toast("Code and 1–100%");done(await sb.from("coupons").insert({code:c,percent:p}),"Coupon added")};
 window.togC=async(c,v)=>done(await sb.from("coupons").update({active:v}).eq("code",c));
 window.delC=async c=>done(await sb.from("coupons").delete().eq("code",c));
-window.saveS=async()=>{const r=await sb.from("shop_settings").update({name:$("#sn").value.trim()||"CLTX4 Shop",tagline:$("#sg").value.trim(),announcement:$("#sa").value.trim(),ship_fee:+$("#sf").value||0,free_over:+$("#sfo").value||0,pay_info:$("#spi").value.trim()}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Saved")};
+window.saveS=async()=>{const r=await sb.from("shop_settings").update({name:$("#sn").value.trim()||"CLTX4 Shop",tagline:$("#sg").value.trim(),announcement:$("#sa").value.trim(),ship_fee:+$("#sf").value||0,free_over:+$("#sfo").value||0,pay_info:$("#spi").value.trim(),open:$("#sop").checked,member_pct:Math.min(100,Math.max(0,+$("#smp").value||0)),sale_text:$("#sst").value.trim(),sale_end:$("#sse").value?new Date($("#sse").value).toISOString():null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Saved")};
+window.savePop=async()=>{const r=await sb.from("shop_settings").update({pop_on:$("#pon").checked,pop_title:$("#pti").value.trim(),pop_body:$("#pbo").value.trim(),pop_link:$("#pli").value.trim(),pop_ver:(S.set.pop_ver||0)+1}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Popup published 📣")};
 window.csv=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const rows=[["id","date","name","email","phone","address","items","shipping","total","coupon","payment","ref","status"],...S.orders.map(o=>[o.id,o.created_at,o.customer_name,o.email,o.phone,o.address,(o.items||[]).map(i=>i.name+"x"+i.qty).join("; "),o.ship,o.total,o.coupon,o.payment,o.pay_ref,o.status])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()};
 
