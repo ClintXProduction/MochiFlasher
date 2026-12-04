@@ -84,7 +84,7 @@ label{font-size:.78rem;color:var(--mut)}
 <main id="v-shop">
   <div class="hero"><h1 id="ttl">CLTX4 Shop</h1><p class="mut" id="sub"></p></div>
   <div id="ann"></div>
-  <div class="row"><input id="q" placeholder="🔍 Search products…" style="flex:1;min-width:150px"><select id="sort" style="width:auto"><option value="new">Newest</option><option value="lo">Price ↑</option><option value="hi">Price ↓</option><option value="az">A–Z</option><option value="top">Top rated</option><option value="hot">Featured</option></select><button class="btn" id="bWish" onclick="S.onlyW=!S.onlyW;renderShop()">♥ Wishlist</button></div>
+  <div class="row"><input id="q" placeholder="🔍 Search products…" style="flex:1;min-width:150px"><select id="sort" style="width:auto"><option value="custom">Recommended</option><option value="new">Newest</option><option value="lo">Price ↑</option><option value="hi">Price ↓</option><option value="az">A–Z</option><option value="top">Top rated</option><option value="hot">Featured</option></select><button class="btn" id="bWish" onclick="S.onlyW=!S.onlyW;renderShop()">♥ Wishlist</button></div>
   <div class="row" id="chips" style="margin:6px 0"></div>
   <div class="grid" id="grid"></div>
 </main>
@@ -127,7 +127,7 @@ const m=n=>CUR+Number(n||0).toFixed(2);
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let S={rev:[],myOrders:[],ofilt:"all",oq:"",user:null,admin:false,products:[],cart:ld("c4cart",{}),wish:ld("c4wish",[]),cat:"All",q:"",sort:"new",onlyW:false,set:{name:"CLTX4 Shop",tagline:"",announcement:"",ship_fee:0,free_over:0,pay_info:"",member_pct:0,open:true,pop_on:false,pop_ver:0},orders:[],coupons:[],pct:0,code:"",tab:"dash",signup:false,view:"shop"};
+let S={rev:[],myOrders:[],ofilt:"all",oq:"",user:null,admin:false,products:[],cart:ld("c4cart",{}),wish:ld("c4wish",[]),cat:"All",q:"",sort:"custom",onlyW:false,set:{name:"CLTX4 Shop",tagline:"",announcement:"",ship_fee:0,free_over:0,pay_info:"",member_pct:0,open:true,pop_on:false,pop_ver:0},orders:[],coupons:[],pct:0,code:"",tab:"dash",signup:false,view:"shop"};
 const ST=["pending","confirmed","shipped","delivered","cancelled"];
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2600)}
 const ov=(id,on)=>$(id).classList.toggle("on",!!on);
@@ -140,6 +140,7 @@ async function loadProducts(){
   renderShop();updCart();
 }
 async function loadSettings(){const r=await sb.from("shop_settings").select("*").eq("id",1).maybeSingle();if(r.error)S.err=r.error.message;if(r.data)S.set=r.data;renderShop();maybePop()}
+const ordFn=(a,b)=>(a.sort_order||0)-(b.sort_order||0)||b.id-a.id;
 const rv=id=>{const l=S.rev.filter(x=>x.product_id===id);return{n:l.length,avg:l.length?l.reduce((a,x)=>a+x.rating,0)/l.length:0}};
 const stars=n=>"★".repeat(Math.round(n))+"☆".repeat(5-Math.round(n));
 const mask=e=>(e||"user").split("@")[0].slice(0,3)+"***";
@@ -152,7 +153,7 @@ function renderShop(){
   $("#chips").innerHTML=cats.map(c=>`<button class="chip ${c===S.cat?"on":""}" onclick="S.cat=this.dataset.c;renderShop()" data-c="${esc(c)}">${esc(c)}</button>`).join("");
   $("#bWish").classList.toggle("on",S.onlyW);
   let l=S.products.filter(p=>p.active&&(S.cat==="All"||(p.category||"General")===S.cat)&&(p.name+" "+(p.description||"")).toLowerCase().includes(S.q)&&(!S.onlyW||S.wish.includes(p.id)));
-  const so={lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,az:(a,b)=>a.name.localeCompare(b.name),new:(a,b)=>b.id-a.id,top:(a,b)=>rv(b.id).avg-rv(a.id).avg,hot:(a,b)=>(b.featured?1:0)-(a.featured?1:0)||b.id-a.id}[S.sort];l.sort(so);
+  const so={lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,az:(a,b)=>a.name.localeCompare(b.name),custom:ordFn,new:(a,b)=>b.id-a.id,top:(a,b)=>rv(b.id).avg-rv(a.id).avg,hot:(a,b)=>(b.featured?1:0)-(a.featured?1:0)||b.id-a.id}[S.sort];l.sort(so);
   $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${p.image_url?`<img src="${esc(p.image_url)}" loading="lazy" alt="">`:"🛒"}</div><b>${p.featured?"🔥 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||(S.err?`<div class="banner" style="border-color:#ff4d6d">⚠ Database error: ${esc(S.err)}</div>`:'<p class="mut">No products found.</p>');
 }
 $("#q").oninput=e=>{S.q=e.target.value.toLowerCase();renderShop()};
@@ -273,7 +274,7 @@ function admView(){
     h=`<div class="row"><input placeholder="🔍 Search id, name, email, phone" value="${esc(S.oq)}" oninput="S.oq=this.value;$('#olist').innerHTML=ordList()" style="flex:1;min-width:150px"><select style="width:auto" onchange="S.ofilt=this.value;$('#olist').innerHTML=ordList()"><option>all</option>${ST.map(s=>`<option ${s===S.ofilt?"selected":""}>${s}</option>`).join("")}</select><button class="btn" onclick="csv()">⬇ CSV</button></div><div id="olist">${ordList()}</div>`;
   }else if(S.tab==="prods"){
     h=`<div class="card"><h4 id="pfT">Add product</h4><input type="hidden" id="pid"><label>Name</label><input id="pn"><div class="row"><div style="flex:1"><label>Price</label><input id="pp" type="number" step="0.01"></div><div style="flex:1"><label>Old price (sale)</label><input id="po" type="number" step="0.01"></div><div style="flex:1"><label>Stock</label><input id="ps" type="number"></div></div><label>Category</label><input id="pc" placeholder="Boards"><label>Description</label><textarea id="pd" rows="2"></textarea><label>Image (upload)</label><input id="pf" type="file" accept="image/*"><label>…or image URL</label><input id="pu"><label><input id="pfe" type="checkbox" style="width:auto"> 🔥 Featured</label><div class="row"><button class="btn pri" id="pSave" onclick="saveP()">Save</button><button class="btn" onclick="admView()">Cancel</button></div></div>`+
-    S.products.map(p=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("")+`<div class="card"><h4>⬇ Bulk import products</h4><p class="mut">Paste a JSON list, or one product per line: <b>name, price, category, stock, description, image_url</b></p><textarea id="imp" rows="6" placeholder="ESP32 DevKit, 299, Boards, 25, WiFi board, https://…/img.jpg"></textarea><button class="btn pri" onclick="importP()">Import</button></div>`;
+    arrangeCard()+[...S.products].sort(ordFn).map((p,i)=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><span class="mut">#${i+1}</span><button class="btn sm" onclick="mv(${p.id},-1)">⬆</button><button class="btn sm" onclick="mv(${p.id},1)">⬇</button><button class="btn sm" onclick="mvEdge(${p.id},0)">⤒ Top</button><button class="btn sm" onclick="mvEdge(${p.id},1)">⤓ End</button><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("")+`<div class="card"><h4>⬇ Bulk import products</h4><p class="mut">Paste a JSON list, or one product per line: <b>name, price, category, stock, description, image_url</b></p><textarea id="imp" rows="6" placeholder="ESP32 DevKit, 299, Boards, 25, WiFi board, https://…/img.jpg"></textarea><button class="btn pri" onclick="importP()">Import</button></div>`;
   }else if(S.tab==="cust"){
     const mp={};O.forEach(o=>{const k=o.email||o.user_id;const c=mp[k]||(mp[k]={email:o.email,name:o.customer_name,phone:o.phone,n:0,spent:0,last:o.created_at});c.n++;if(o.status!=="cancelled")c.spent+=Number(o.total)});
     h=Object.values(mp).sort((a,b)=>b.spent-a.spent).map((c,i)=>`<div class="card"><div class="row sp"><b>${i<3?["🥇","🥈","🥉"][i]+" ":""}${esc(c.name)}</b><b class="price">${m(c.spent)}</b></div><div class="mut">${esc(c.email)} • ${esc(c.phone)}<br>${c.n} order(s) • last ${new Date(c.last).toLocaleDateString()}</div></div>`).join("")||'<p class="mut">No customers yet.</p>';
@@ -324,6 +325,16 @@ window.importP=async()=>{
   if(!confirm("Import "+ins.length+" products?"))return;
   done(await sb.from("products").insert(ins),"Imported "+ins.length+" products");
 };
+function arrangeCard(){return `<div class="card"><h4>↕ Arrange products</h4><p class="mut">Use ⬆ ⬇ ⤒ ⤓ on each product, or auto-arrange everything. Customers see this order under "Recommended".</p><div class="row"><button class="btn sm" onclick="autoArr('az')">A–Z</button><button class="btn sm" onclick="autoArr('lo')">Price ↑</button><button class="btn sm" onclick="autoArr('hi')">Price ↓</button><button class="btn sm" onclick="autoArr('new')">Newest</button><button class="btn sm" onclick="autoArr('feat')">🔥 Featured first</button><button class="btn sm" onclick="autoArr('cat')">By category</button></div></div>`}
+async function saveOrder(list){
+  const jobs=[];list.forEach((p,i)=>{if((p.sort_order||0)!==i+1){p.sort_order=i+1;jobs.push(sb.from("products").update({sort_order:i+1}).eq("id",p.id))}});
+  const rs=await Promise.all(jobs),er=rs.find(r=>r.error);
+  if(er)return toast(er.message.includes("sort_order")?"Run shop-order.sql in Supabase first":er.message);
+  renderShop();admView();
+}
+window.mv=async(id,d)=>{const l=[...S.products].sort(ordFn),i=l.findIndex(p=>p.id===id),j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];await saveOrder(l)};
+window.mvEdge=async(id,end)=>{const l=[...S.products].sort(ordFn),i=l.findIndex(p=>p.id===id),[p]=l.splice(i,1);end?l.push(p):l.unshift(p);await saveOrder(l)};
+window.autoArr=async k=>{if(!confirm("Re-arrange all products?"))return;const f={az:(a,b)=>a.name.localeCompare(b.name),lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,new:(a,b)=>b.id-a.id,feat:(a,b)=>(b.featured?1:0)-(a.featured?1:0)||b.id-a.id,cat:(a,b)=>String(a.category).localeCompare(String(b.category))||a.name.localeCompare(b.name)}[k];await saveOrder([...S.products].sort(f))};
 window.delP=async id=>{if(confirm("Delete product?"))done(await sb.from("products").delete().eq("id",id),"Deleted")};
 window.addC=async()=>{const c=$("#cc1").value.trim().toUpperCase(),p=+$("#cc2").value;if(!c||!(p>0&&p<=100))return toast("Code and 1–100%");done(await sb.from("coupons").insert({code:c,percent:p}),"Coupon added")};
 window.togC=async(c,v)=>done(await sb.from("coupons").update({active:v}).eq("code",c));
