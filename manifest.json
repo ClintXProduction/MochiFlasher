@@ -1,0 +1,30 @@
+{
+ "name": "CLTX4 Shop",
+ "short_name": "CLTX4",
+ "description": "CLTX4 electronics and IoT shop",
+ "start_url": "/shop.html",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#07080c",
+ "theme_color": "#ff2d4a",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
