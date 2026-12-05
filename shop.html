@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CLTX4 Shop</title>
+<meta name="description" content="Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers.">
+<link rel="canonical" href="https://mochiflasherv1.vercel.app/shop.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="CLTX4">
+<meta property="og:title" content="CLTX4 Shop"><meta property="og:description" content="Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers.">
+<meta property="og:url" content="https://mochiflasherv1.vercel.app/shop.html"><meta property="og:image" content="https://mochiflasherv1.vercel.app/og-shop.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="CLTX4 Shop"><meta name="twitter:description" content="Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers."><meta name="twitter:image" content="https://mochiflasherv1.vercel.app/og-shop.png">
+<script src="site.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{--bg:#07080c;--card:#11131cdd;--line:#2b1c25;--tx:#f4f1f5;--mut:#9a8f98;--a:#ff2d4a;--b:#ff7a18;--ok:#22e58f;--bad:#ff4d6d}
@@ -123,7 +130,7 @@ label{font-size:.78rem;color:var(--mut)}
   <p id="aerr" style="color:var(--bad);font-size:.85rem;margin-bottom:8px"></p>
   <button class="btn pri" style="width:100%" onclick="doAuth()" id="aGo">Login</button>
   <p class="mut" style="margin-top:10px;text-align:center;cursor:pointer" onclick="swAuth()" id="aSw">No account? Sign up</p>
-  <p class="mut" style="margin-top:6px;text-align:center">🔒 Passwords are securely hashed by Supabase (bcrypt).</p>
+  <p class="mut" style="margin-top:6px;text-align:center">🔒 Passwords are securely hashed by Supabase (bcrypt). By continuing you agree to our <a href="terms.html" target="_blank" style="color:var(--b)">Terms</a> and <a href="privacy.html" target="_blank" style="color:var(--b)">Privacy Policy</a>.</p>
 </div></div>
 <!-- Product -->
 <div class="ov" id="ovProd"><div class="sheet" id="pBody"></div></div>
@@ -266,7 +273,7 @@ async function setUser(u){
 sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>setUser(s?.user||null),0)});
 
 /* ---------- views ---------- */
-window.go=async v=>{S.view=v;["shop","orders","seller","admin"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
+window.go=async v=>{S.view=v;if(window.c4track&&v!=="admin")c4track("#"+v);["shop","orders","seller","admin"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
   if(v==="orders")loadOrders();if(v==="seller")loadSeller();if(v==="admin")loadAdmin()};
 async function loadOrders(){
   const r=await sb.from("orders").select("*").eq("user_id",S.user.id).order("id",{ascending:false});S.myOrders=r.data||[];
@@ -280,13 +287,13 @@ window.cancelO=async id=>{if(!confirm("Cancel order #"+id+"?"))return;const r=aw
 
 
 /* ---------- admin ---------- */
-const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["look","🎨 Appearance"],["set","⚙ Settings"]];
+const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["vis","📈 Visitors"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["look","🎨 Appearance"],["set","⚙ Settings"]];
 async function loadAdmin(){
   if(!S.admin)return;
   const [o,c]=await Promise.all([sb.from("orders").select("*").order("id",{ascending:false}),sb.from("coupons").select("*")]);
   S.orders=o.data||[];S.coupons=c.data||[];const sl=await sb.from("sellers").select("*").order("created_at",{ascending:false});S.sellers=sl.data||[];admView();
 }
-window.tab=t=>{S.tab=t;admView()};
+window.tab=t=>{S.tab=t;admView();if(t==="vis")loadVis()};
 function ordList(){
   const q=S.oq.toLowerCase();
   return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}<br>${o.lat!=null?`📍 <a style="color:var(--b)" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">GPS verified • open map (±${o.loc_acc||"?"} m)</a>`:"⚠ No GPS location"}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
@@ -315,6 +322,8 @@ function admView(){
     h=S.rev.map(x=>`<div class="card"><div class="row sp"><b>${esc(S.products.find(p=>p.id===x.product_id)?.name||"?")}</b><button class="btn sm del" onclick="delR(${x.id})">Delete</button></div><span class="star">${stars(x.rating)}</span> <span class="mut">${esc(x.email||"")}</span><p>${esc(x.comment||"")}</p></div>`).join("")||'<p class="mut">No reviews yet.</p>';
   }else if(S.tab==="sell"){
     h=sellAdmin();
+  }else if(S.tab==="vis"){
+    h=visView();
   }else if(S.tab==="look"){
     h=lookView();
   }else if(S.tab==="cpn"){
@@ -483,7 +492,7 @@ function sellerForm(me){const v=(k)=>esc(me?me[k]:"");return `<div class="card">
   <label>🤳 Selfie holding your ID ${me&&me.selfie?"(already uploaded)":"(required)"}</label><input id="sn_s" type="file" accept="image/*">
   <label>Payout details (GCash / bank name, number, account name)</label><textarea id="sn_pay" rows="2">${v("payout")}</textarea>
   <label>What will you sell?</label><input id="sn_cat" value="${v("sell_cat")}" placeholder="e.g. Arduino boards, sensors">
-  <label><input id="sn_ok" type="checkbox" style="width:auto"> I confirm all information and my ID are genuine. I will sell only legal, authentic items (no jammers or other illegal devices, weapons, counterfeit or stolen goods). Scam attempts lead to a permanent ban and may be reported.</label>
+  <label><input id="sn_ok" type="checkbox" style="width:auto"> I confirm all information and my ID are genuine. I will sell only legal, authentic items (no jammers or other illegal devices, weapons, counterfeit or stolen goods). Scam attempts lead to a permanent ban and may be reported. I have read the <a href="terms.html" target="_blank" style="color:var(--b)">Terms</a> and <a href="privacy.html" target="_blank" style="color:var(--b)">Privacy Policy</a>.</label>
   <button class="btn pri" style="width:100%" id="sn_go" onclick="applySeller()">Submit application</button></div>`}
 async function upId(id,old,tag){const f=$("#"+id).files[0];if(!f)return old||null;const b=await shrink(f),path=S.user.id+"/"+tag+"-"+Date.now()+".jpg",r=await sb.storage.from("seller-ids").upload(path,b,{contentType:"image/jpeg"});if(r.error)throw r.error;return path}
 window.applySeller=async()=>{
@@ -639,7 +648,7 @@ function applyBrand(s){
   $("#heroBan").innerHTML=okUrl(s.hero_url)?`${okUrl(s.hero_link)?`<a href="${esc(s.hero_link)}" target="_blank" rel="noopener">`:"<div>"}<img src="${esc(s.hero_url)}" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:14px;margin:6px 0">${okUrl(s.hero_link)?"</a>":"</div>"}`:"";
   let f=$("#foot");if(!f){$(".wrap").insertAdjacentHTML("beforeend",'<footer id="foot" class="mut" style="text-align:center;padding:24px 0;font-size:.82rem"></footer>');f=$("#foot")}
   const ph=(s.contact_phone||"").replace(/[^\d+]/g,"");
-  f.innerHTML=[s.foot_text?esc(s.foot_text):"",ph?`<a style="color:var(--b)" href="tel:${ph}">📞 ${esc(s.contact_phone)}</a>`:"",okUrl(s.contact_fb)?`<a style="color:var(--b)" href="${esc(s.contact_fb)}" target="_blank" rel="noopener">💬 Message us</a>`:"",/^\S+@\S+\.\S+$/.test(s.contact_email||"")?`<a style="color:var(--b)" href="mailto:${esc(s.contact_email)}">✉ ${esc(s.contact_email)}</a>`:""].filter(Boolean).join(" • ");
+  f.innerHTML=[s.foot_text?esc(s.foot_text):"",ph?`<a style="color:var(--b)" href="tel:${ph}">📞 ${esc(s.contact_phone)}</a>`:"",okUrl(s.contact_fb)?`<a style="color:var(--b)" href="${esc(s.contact_fb)}" target="_blank" rel="noopener">💬 Message us</a>`:"",/^\S+@\S+\.\S+$/.test(s.contact_email||"")?`<a style="color:var(--b)" href="mailto:${esc(s.contact_email)}">✉ ${esc(s.contact_email)}</a>`:""].filter(Boolean).concat(['<a style="color:var(--b)" href="privacy.html">Privacy</a>','<a style="color:var(--b)" href="terms.html">Terms</a>','<a style="color:var(--b)" href="#" onclick="c4consentReset();return false">Cookie settings</a>']).join(" • ");
 }
 function lookView(){
   const s=S.set;
@@ -671,6 +680,21 @@ window.upBrand=async(inp,k)=>{const f=inp.files[0];if(!f)return;toast("Uploading
 window.clrBrand=async k=>{const r=await sb.from("shop_settings").update({[k]:null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();admView()};
 window.csvP=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const rows=[["id","name","price","old_price","stock","category","active","featured","description","image"],...S.products.map(p=>[p.id,p.name,p.price,p.old_price,p.stock,p.category,p.active,p.featured,p.description,p.image_url])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download="products.csv";a.click()};
+
+/* ================= visitor analytics (admin) ================= */
+S.vdays=30;S.vsite="";S.vis=null;
+window.loadVis=async()=>{S.vis=null;if(S.tab==="vis")admView();const r=await sb.rpc("analytics_summary",{p_days:S.vdays,p_site:S.vsite||null});S.vis=r.error?{err:r.error.message}:r.data;if(S.tab==="vis")admView()};
+function visView(){
+  const v=S.vis,sel=`<div class="row" style="margin-bottom:8px"><select style="width:auto" onchange="S.vdays=+this.value;loadVis()">${[7,30,90].map(d=>`<option value="${d}" ${S.vdays===d?"selected":""}>Last ${d} days</option>`).join("")}</select><select style="width:auto" onchange="S.vsite=this.value;loadVis()">${[["","All sites"],["shop","Shop"],["flasher","Flasher"],["legal","Legal pages"]].map(([k,l])=>`<option value="${k}" ${S.vsite===k?"selected":""}>${l}</option>`).join("")}</select><button class="btn sm" onclick="loadVis()">🔄</button></div>`;
+  if(!v)return sel+'<p class="mut">Loading…</p>';
+  if(v.err)return sel+`<div class="banner" style="border-color:#ff4d6d">${esc(/function|schema/i.test(v.err)?"Run shop-upgrade6.sql in Supabase first. ":"")}${esc(v.err)}</div>`;
+  const bars=(l,fmt)=>{const mx=Math.max(1,...l.map(x=>x.n));return l.map(x=>`<div class="ln"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(fmt?fmt(x.k):x.k)}</span><span style="width:40%"><span style="display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--a),var(--b));width:${Math.max(4,x.n/mx*100)}%"></span></span><b style="min-width:34px;text-align:right">${x.n}</b></div>`).join("")||'<p class="mut">No data yet.</p>'};
+  const mx=Math.max(1,...v.by_day.map(x=>x.n));
+  return sel+`<div class="stats"><div class="card stat"><b>${v.total}</b><span class="mut">Page views</span></div><div class="card stat"><b>${v.uniq}</b><span class="mut">Visitors</span></div><div class="card stat"><b>${v.today}</b><span class="mut">Views today</span></div></div>
+  <div class="card"><b>Views per day</b><div class="bars" style="margin-top:10px">${v.by_day.map(x=>`<div style="height:${x.n/mx*100}%" title="${x.d}: ${x.n} views, ${x.u} visitors"></div>`).join("")||'<span class="mut">No data yet</span>'}</div></div>
+  <div class="card"><b>Top pages</b>${bars(v.pages)}</div><div class="card"><b>Where visitors come from</b>${bars(v.refs)}</div><div class="card"><b>Devices</b>${bars(v.devs,k=>({mobile:"📱 Mobile",desktop:"💻 Desktop",tablet:"📲 Tablet"}[k]||k))}</div>
+  <p class="mut">Only visitors who tapped "Accept all" are counted. No IP addresses are stored.</p>`;
+}
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
 </script>
