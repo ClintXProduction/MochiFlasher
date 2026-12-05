@@ -58,6 +58,23 @@ label{font-size:.78rem;color:var(--mut)}
 .sale{position:absolute;top:20px;left:20px;background:var(--a);font-size:.7rem;padding:2px 8px;border-radius:99px;z-index:2}
 .tl{font-size:.7rem;padding:3px 9px;border-radius:99px;background:#1b1b24;color:var(--mut)}.tl.on{background:var(--a);color:#fff}
 .dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff3;cursor:pointer;display:inline-block}
+.img{position:relative}
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:12px;margin:10px 0 6px;background:#0a0b11;scrollbar-width:none}.car::-webkit-scrollbar{display:none}
+.car>div{flex:0 0 100%;scroll-snap-align:center;height:240px;cursor:zoom-in}.car img{width:100%;height:100%;object-fit:cover}
+#lb{position:fixed;inset:0;background:#000;z-index:60;display:none;flex-direction:column}#lb.on{display:flex}
+.lbtop{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;color:#fff}
+.lbw{position:relative;flex:1;display:flex;min-height:0}
+#lbS{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#lbS::-webkit-scrollbar{display:none}
+#lbS>div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}
+#lbS img{max-width:100%;max-height:100%;object-fit:contain}
+.lbn{position:absolute;top:50%;transform:translateY(-50%);background:#0009;color:#fff;border:0;width:40px;height:40px;border-radius:50%;font-size:1.3rem;cursor:pointer;z-index:2}
+.gal{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.gal div{position:relative;width:76px;height:76px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.gal img{width:100%;height:100%;object-fit:cover}
+.gal button{position:absolute;top:2px;background:#000b;color:#fff;border:0;font-size:.68rem;cursor:pointer;padding:2px 5px;border-radius:4px}
+.vf{color:var(--ok);font-size:.72rem}
+.sug{display:flex;gap:8px;overflow-x:auto;padding:6px 0;scroll-snap-type:x proximity;scrollbar-width:none}.sug::-webkit-scrollbar{display:none}
+.sg{flex:0 0 120px;scroll-snap-align:start;background:#0a0b11;border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;transition:.2s}.sg:hover{border-color:var(--a)}
+.sgi{height:90px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:2rem}.sgi img{width:100%;height:100%;object-fit:cover}
+.sgn{font-size:.78rem;margin:4px 0;height:2.3em;overflow:hidden}
 .cnt{background:var(--a);border-radius:99px;padding:0 7px;font-size:.72rem;margin-left:4px}
 </style>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#07080c"><link rel="apple-touch-icon" href="icon-192.png">
@@ -72,6 +89,7 @@ label{font-size:.78rem;color:var(--mut)}
   </div>
   <nav>
     <button class="btn" id="nShop" onclick="go('shop')">Shop</button>
+    <button class="btn" onclick="go('seller')">🏪 Sell</button>
     <button class="btn" onclick="ov('#ovTrack',1)">🔎 Track</button>
     <button class="btn hide" id="nOrd" onclick="go('orders')">My Orders</button>
     <button class="btn hide" id="nAdm" onclick="go('admin')">⚙ Admin</button>
@@ -91,6 +109,7 @@ label{font-size:.78rem;color:var(--mut)}
 </main>
 
 <main id="v-orders" class="hide"><div class="hero" style="padding:16px 0"><h1 style="font-size:2rem">My Orders</h1></div><div id="ordList"></div></main>
+<main id="v-seller" class="hide"><div class="hero" style="padding:16px 0"><h1 style="font-size:2rem">🏪 Seller Center</h1><p class="mut">Sell your products here. Every seller is verified with a valid ID.</p></div><div id="sellBody"></div></main>
 <main id="v-admin" class="hide">
   <div class="row" id="admTabs" style="margin:10px 0"></div>
   <div id="adm"></div>
@@ -116,6 +135,7 @@ label{font-size:.78rem;color:var(--mut)}
 <div class="ov" id="ovDone"><div class="sheet" id="doneBody"></div></div>
 <div class="ov" id="ovPop"><div class="sheet" id="popBody"></div></div>
 <div class="ov" id="ovTrack"><div class="sheet"><div class="row sp"><h3>🔎 Track order</h3><button class="btn sm" onclick="ov('#ovTrack',0)">✕</button></div><label>Order number</label><input id="tid" type="number"><label>Phone used on the order</label><input id="tph"><button class="btn pri" style="width:100%" onclick="track()">Track</button><div id="tres" style="margin-top:10px"></div></div></div>
+<div id="lb"><div class="lbtop"><span id="lbCt"></span><button class="btn sm" onclick="closeLb()">✕ Close</button></div><div class="lbw"><button class="lbn" style="left:8px" onclick="lbGo(-1)">‹</button><div id="lbS"></div><button class="lbn" style="right:8px" onclick="lbGo(1)">›</button></div></div>
 <div id="toast"></div>
 
 <script>
@@ -136,7 +156,7 @@ const ov=(id,on)=>$(id).classList.toggle("on",!!on);
 /* ---------- data ---------- */
 async function loadProducts(){
   const [r,v]=await Promise.all([sb.from("products").select("*").order("id",{ascending:false}),sb.from("reviews").select("*").order("id",{ascending:false})]);
-  if(r.error){S.err=r.error.message;toast(r.error.message)}else S.err="";S.products=r.data||[];S.rev=v.data||[];
+  if(r.error){S.err=r.error.message;toast(r.error.message)}else S.err="";S.products=r.data||[];S.rev=v.data||[];try{const sn=await sb.rpc("seller_names");S.sn={};(sn.data||[]).forEach(x=>S.sn[x.user_id]=x.shop_name)}catch(e){}
   for(const id of Object.keys(S.cart))if(!S.products.find(p=>p.id==id))delete S.cart[id];
   renderShop();updCart();
 }
@@ -155,16 +175,16 @@ function renderShop(){
   $("#bWish").classList.toggle("on",S.onlyW);
   let l=S.products.filter(p=>p.active&&(S.cat==="All"||(p.category||"General")===S.cat)&&(p.name+" "+(p.description||"")).toLowerCase().includes(S.q)&&(!S.onlyW||S.wish.includes(p.id)));
   const so={lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,az:(a,b)=>a.name.localeCompare(b.name),custom:ordFn,new:(a,b)=>b.id-a.id,top:(a,b)=>rv(b.id).avg-rv(a.id).avg,hot:(a,b)=>(b.featured?1:0)-(a.featured?1:0)||b.id-a.id}[S.sort];l.sort(so);
-  $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${p.image_url?`<img src="${esc(p.image_url)}" loading="lazy" alt="">`:"🛒"}</div><b>${p.featured?"🔥 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||(S.err?`<div class="banner" style="border-color:#ff4d6d">⚠ Database error: ${esc(S.err)}</div>`:'<p class="mut">No products found.</p>');
+  $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${imgs(p)[0]?`<img src="${esc(imgs(p)[0])}" loading="lazy" alt="">${imgs(p).length>1?`<span class="sale" style="top:auto;bottom:6px;left:auto;right:6px;background:#000a">🖼 ${imgs(p).length}</span>`:""}`:"🛒"}</div><b>${p.featured?"🔥 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${sellerTag(p)}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||(S.err?`<div class="banner" style="border-color:#ff4d6d">⚠ Database error: ${esc(S.err)}</div>`:'<p class="mut">No products found.</p>');
 }
 $("#q").oninput=e=>{S.q=e.target.value.toLowerCase();renderShop()};
 $("#sort").onchange=e=>{S.sort=e.target.value;renderShop()};
 window.wish=id=>{const i=S.wish.indexOf(id);i<0?S.wish.push(id):S.wish.splice(i,1);sv("c4wish",S.wish);renderShop()};
 window.showP=id=>{const p=S.products.find(x=>x.id===id);if(!p)return;const R=rv(id),L=S.rev.filter(x=>x.product_id===id);
-  $("#pBody").innerHTML=`<div class="row sp"><h3>${esc(p.name)}</h3><button class="btn sm" onclick="ov('#ovProd',0)">✕</button></div><div class="img" style="height:220px;margin:10px 0;cursor:default">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:"🛒"}</div><b class="price" style="font-size:1.4rem">${m(p.price)}</b>${p.old_price>p.price?`<span class="old">${m(p.old_price)}</span>`:""}${R.n?`<div class="star">${stars(R.avg)} <span class="mut">${R.avg.toFixed(1)} (${R.n})</span></div>`:""}<p style="margin:8px 0">${esc(p.description||"No description.")}</p><p class="mut">Category: ${esc(p.category||"")} • Stock: ${p.stock}</p>
+  $("#pBody").innerHTML=`<div class="row sp"><h3>${esc(p.name)}</h3><button class="btn sm" onclick="ov('#ovProd',0)">✕</button></div>${imgs(p).length?`<div class="car" onscroll="carS(this,${imgs(p).length})">${imgs(p).map((u,k)=>`<div onclick="lbP(${p.id},${k})"><img src="${esc(u)}" alt=""></div>`).join("")}</div><div class="mut" style="text-align:center;margin-bottom:6px">${imgs(p).length>1?`<span id="carCt">1</span>/${imgs(p).length} • swipe ↔ • `:""}tap photo to enlarge</div>`:`<div class="img" style="height:220px;margin:10px 0;cursor:default">🛒</div>`}<b class="price" style="font-size:1.4rem">${m(p.price)}</b>${p.old_price>p.price?`<span class="old">${m(p.old_price)}</span>`:""}${R.n?`<div class="star">${stars(R.avg)} <span class="mut">${R.avg.toFixed(1)} (${R.n})</span></div>`:""}<p style="margin:8px 0">${esc(p.description||"No description.")}</p><p class="mut">Category: ${esc(p.category||"")} • Stock: ${p.stock}${sellerTag(p)}</p>
   <div class="row" style="margin:12px 0"><button class="btn pri" style="flex:1" ${p.stock<=0?"disabled":""} onclick="add(${p.id});ov('#ovProd',0)">Add to cart</button><button class="btn" onclick="shareP(${id})">🔗 Share</button></div>
   <h4>Reviews</h4>${L.map(x=>`<div class="ln"><span><span class="star">${stars(x.rating)}</span> <span class="mut">${esc(mask(x.email))}</span><br>${esc(x.comment||"")}</span>${(S.user&&x.user_id===S.user.id)||S.admin?`<button class="btn sm del" onclick="delR(${x.id},${id})">✕</button>`:""}</div>`).join("")||'<p class="mut">No reviews yet.</p>'}
-  ${S.user?`<div class="row" style="margin-top:8px"><select id="rr" style="width:auto"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select><input id="rc" placeholder="Write a review" style="flex:1"><button class="btn pri" onclick="addR(${id})">Post</button></div>`:'<p class="mut" style="margin-top:8px">Login to write a review.</p>'}`;ov("#ovProd",1)};
+  ${S.user?`<div class="row" style="margin-top:8px"><select id="rr" style="width:auto"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select><input id="rc" placeholder="Write a review" style="flex:1"><button class="btn pri" onclick="addR(${id})">Post</button></div>`:'<p class="mut" style="margin-top:8px">Login to write a review.</p>'}`+sugHTML(p);ov("#ovProd",1);$("#pBody").scrollTop=0};
 window.shareP=id=>{try{navigator.clipboard.writeText(location.href.split("#")[0]+"#p-"+id);toast("Link copied")}catch(e){toast("Copy failed")}};
 window.addR=async id=>{const r=await sb.from("reviews").insert({product_id:id,rating:+$("#rr").value,comment:$("#rc").value.trim()});if(r.error)return toast(r.error.code==="23505"?"You already reviewed this product":r.error.message);await loadProducts();showP(id);toast("Review posted ⭐")};
 window.delR=async(rid,pid)=>{const r=await sb.from("reviews").delete().eq("id",rid);if(r.error)return toast(r.error.message);await loadProducts();if(S.view==="admin")admView();else showP(pid)};
@@ -237,8 +257,8 @@ async function setUser(u){
 sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>setUser(s?.user||null),0)});
 
 /* ---------- views ---------- */
-window.go=async v=>{S.view=v;["shop","orders","admin"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
-  if(v==="orders")loadOrders();if(v==="admin")loadAdmin()};
+window.go=async v=>{S.view=v;["shop","orders","seller","admin"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
+  if(v==="orders")loadOrders();if(v==="seller")loadSeller();if(v==="admin")loadAdmin()};
 async function loadOrders(){
   const r=await sb.from("orders").select("*").eq("user_id",S.user.id).order("id",{ascending:false});S.myOrders=r.data||[];
   const flow=["pending","confirmed","shipped","delivered"];
@@ -252,11 +272,11 @@ window.printO=id=>{const o=[...S.myOrders,...S.orders].find(x=>x.id===id);if(!o)
   w.document.write(`<html><head><title>Receipt #${o.id}</title><style>body{font-family:sans-serif;max-width:480px;margin:20px auto}td{padding:4px 8px}</style></head><body><h2>${esc(S.set.name)}</h2><p>Order #${o.id} • ${new Date(o.created_at).toLocaleString()}<br>${esc(o.customer_name)} • ${esc(o.phone)}<br>${esc(o.address)}</p><table width="100%">${(o.items||[]).map(i=>`<tr><td>${esc(i.name)} × ${i.qty}</td><td align="right">${m(i.price*i.qty)}</td></tr>`).join("")}<tr><td>Shipping</td><td align="right">${m(o.ship)}</td></tr><tr><td><b>Total</b></td><td align="right"><b>${m(o.total)}</b></td></tr></table><p>Payment: ${esc(o.payment)} ${esc(o.pay_ref||"")}<br>Status: ${esc(o.status)}</p><script>onload=()=>print()<\/script></body></html>`);w.document.close()};
 
 /* ---------- admin ---------- */
-const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["cpn","🏷 Coupons"],["set","⚙ Settings"]];
+const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["set","⚙ Settings"]];
 async function loadAdmin(){
   if(!S.admin)return;
   const [o,c]=await Promise.all([sb.from("orders").select("*").order("id",{ascending:false}),sb.from("coupons").select("*")]);
-  S.orders=o.data||[];S.coupons=c.data||[];admView();
+  S.orders=o.data||[];S.coupons=c.data||[];const sl=await sb.from("sellers").select("*").order("created_at",{ascending:false});S.sellers=sl.data||[];admView();
 }
 window.tab=t=>{S.tab=t;admView()};
 function ordList(){
@@ -277,13 +297,15 @@ function admView(){
   }else if(S.tab==="orders"){
     h=`<div class="row"><input placeholder="🔍 Search id, name, email, phone" value="${esc(S.oq)}" oninput="S.oq=this.value;$('#olist').innerHTML=ordList()" style="flex:1;min-width:150px"><select style="width:auto" onchange="S.ofilt=this.value;$('#olist').innerHTML=ordList()"><option>all</option>${ST.map(s=>`<option ${s===S.ofilt?"selected":""}>${s}</option>`).join("")}</select><button class="btn" onclick="csv()">⬇ CSV</button></div><div id="olist">${ordList()}</div>`;
   }else if(S.tab==="prods"){
-    h=`<div class="card"><h4 id="pfT">Add product</h4><input type="hidden" id="pid"><label>Name</label><input id="pn"><div class="row"><div style="flex:1"><label>Price</label><input id="pp" type="number" step="0.01"></div><div style="flex:1"><label>Old price (sale)</label><input id="po" type="number" step="0.01"></div><div style="flex:1"><label>Stock</label><input id="ps" type="number"></div></div><label>Category</label><input id="pc" placeholder="Boards"><label>Description</label><textarea id="pd" rows="2"></textarea><label>Image (upload)</label><input id="pf" type="file" accept="image/*"><label>…or image URL</label><input id="pu"><label><input id="pfe" type="checkbox" style="width:auto"> 🔥 Featured</label><div class="row"><button class="btn pri" id="pSave" onclick="saveP()">Save</button><button class="btn" onclick="admView()">Cancel</button></div></div>`+
-    arrangeCard()+[...S.products].sort(ordFn).map((p,i)=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><span class="mut">#${i+1}</span><button class="btn sm" onclick="mv(${p.id},-1)">⬆</button><button class="btn sm" onclick="mv(${p.id},1)">⬇</button><button class="btn sm" onclick="mvEdge(${p.id},0)">⤒ Top</button><button class="btn sm" onclick="mvEdge(${p.id},1)">⤓ End</button><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("")+`<div class="card"><h4>⬇ Bulk import products</h4><p class="mut">Paste a JSON list, or one product per line: <b>name, price, category, stock, description, image_url</b></p><textarea id="imp" rows="6" placeholder="ESP32 DevKit, 299, Boards, 25, WiFi board, https://…/img.jpg"></textarea><button class="btn pri" onclick="importP()">Import</button></div>`;
+    h=`<div class="card"><h4 id="pfT">Add product</h4><input type="hidden" id="pid"><label>Name</label><input id="pn"><div class="row"><div style="flex:1"><label>Price</label><input id="pp" type="number" step="0.01"></div><div style="flex:1"><label>Old price (sale)</label><input id="po" type="number" step="0.01"></div><div style="flex:1"><label>Stock</label><input id="ps" type="number"></div></div><label>Category</label><input id="pc" placeholder="Boards"><label>Description</label><textarea id="pd" rows="2"></textarea>${galUI(1)}<label><input id="pfe" type="checkbox" style="width:auto"> 🔥 Featured</label><div class="row"><button class="btn pri" id="pSave" onclick="saveP()">Save</button><button class="btn" onclick="admView()">Cancel</button></div></div>`+
+    pendCard()+arrangeCard()+[...S.products].sort(ordFn).map((p,i)=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><span class="mut">#${i+1}</span><button class="btn sm" onclick="mv(${p.id},-1)">⬆</button><button class="btn sm" onclick="mv(${p.id},1)">⬇</button><button class="btn sm" onclick="mvEdge(${p.id},0)">⤒ Top</button><button class="btn sm" onclick="mvEdge(${p.id},1)">⤓ End</button><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("")+`<div class="card"><h4>⬇ Bulk import products</h4><p class="mut">Paste a JSON list, or one product per line: <b>name, price, category, stock, description, image_url</b></p><textarea id="imp" rows="6" placeholder="ESP32 DevKit, 299, Boards, 25, WiFi board, https://…/img.jpg"></textarea><button class="btn pri" onclick="importP()">Import</button></div>`;
   }else if(S.tab==="cust"){
     const mp={};O.forEach(o=>{const k=o.email||o.user_id;const c=mp[k]||(mp[k]={email:o.email,name:o.customer_name,phone:o.phone,n:0,spent:0,last:o.created_at});c.n++;if(o.status!=="cancelled")c.spent+=Number(o.total)});
     h=Object.values(mp).sort((a,b)=>b.spent-a.spent).map((c,i)=>`<div class="card"><div class="row sp"><b>${i<3?["🥇","🥈","🥉"][i]+" ":""}${esc(c.name)}</b><b class="price">${m(c.spent)}</b></div><div class="mut">${esc(c.email)} • ${esc(c.phone)}<br>${c.n} order(s) • last ${new Date(c.last).toLocaleDateString()}</div></div>`).join("")||'<p class="mut">No customers yet.</p>';
   }else if(S.tab==="rev"){
     h=S.rev.map(x=>`<div class="card"><div class="row sp"><b>${esc(S.products.find(p=>p.id===x.product_id)?.name||"?")}</b><button class="btn sm del" onclick="delR(${x.id})">Delete</button></div><span class="star">${stars(x.rating)}</span> <span class="mut">${esc(x.email||"")}</span><p>${esc(x.comment||"")}</p></div>`).join("")||'<p class="mut">No reviews yet.</p>';
+  }else if(S.tab==="sell"){
+    h=sellAdmin();
   }else if(S.tab==="cpn"){
     h=`<div class="card"><h4>New coupon</h4><div class="row"><input id="cc1" placeholder="CODE" style="flex:1"><input id="cc2" type="number" placeholder="% off" style="width:90px"></div><button class="btn pri" onclick="addC()">Add</button></div>`+S.coupons.map(c=>`<div class="ln card"><span><b>${esc(c.code)}</b> • ${c.percent}% ${c.active?"":"(off)"}</span><span class="row"><button class="btn sm" onclick="togC('${esc(c.code)}',${!c.active})">${c.active?"Disable":"Enable"}</button><button class="btn sm del" onclick="delC('${esc(c.code)}')">✕</button></span></div>`).join("");
   }else{
@@ -311,16 +333,14 @@ window.delO=async id=>{if(confirm("Delete order #"+id+"?"))done(await sb.from("o
 window.saveP=async()=>{
   const b=$("#pSave");b.disabled=true;
   try{
-    let url=$("#pu").value.trim();const f=$("#pf").files[0];
-    if(f){const path=Date.now()+"-"+f.name.replace(/[^\w.\-]/g,"_");const u=await sb.storage.from("shop").upload(path,f);if(u.error)throw u.error;url=sb.storage.from("shop").getPublicUrl(path).data.publicUrl}
-    const o={name:$("#pn").value.trim(),price:+$("#pp").value,old_price:$("#po").value?+$("#po").value:null,stock:+$("#ps").value||0,category:$("#pc").value.trim()||"General",description:$("#pd").value.trim(),image_url:url||null,featured:$("#pfe").checked};
+    const o={name:$("#pn").value.trim(),price:+$("#pp").value,old_price:$("#po").value?+$("#po").value:null,stock:+$("#ps").value||0,category:$("#pc").value.trim()||"General",description:$("#pd").value.trim(),image_url:S.gal[0]||null,images:S.gal,featured:$("#pfe").checked};
     if(!o.name||$("#pp").value==="")throw new Error("Name and price required");
     const id=+$("#pid").value;const r=id?await sb.from("products").update(o).eq("id",id):await sb.from("products").insert(o);
     if(r.error)throw r.error;await done({},"Saved");
   }catch(e){toast(e.message)}
   b.disabled=false;
 };
-window.editP=id=>{const p=S.products.find(x=>x.id===id);$("#pfT").textContent="Edit product";$("#pid").value=id;$("#pn").value=p.name;$("#pp").value=p.price;$("#po").value=p.old_price||"";$("#ps").value=p.stock;$("#pc").value=p.category||"";$("#pd").value=p.description||"";$("#pu").value=p.image_url||"";$("#pfe").checked=!!p.featured;scrollTo({top:0,behavior:"smooth"})};
+window.editP=id=>{const p=S.products.find(x=>x.id===id);$("#pfT").textContent="Edit product";$("#pid").value=id;$("#pn").value=p.name;$("#pp").value=p.price;$("#po").value=p.old_price||"";$("#ps").value=p.stock;$("#pc").value=p.category||"";$("#pd").value=p.description||"";S.gal=[...imgs(p)];$("#galBox").innerHTML=galHTML();$("#pfe").checked=!!p.featured;scrollTo({top:0,behavior:"smooth"})};
 window.dupP=async id=>{const p=S.products.find(x=>x.id===id);const {id:_i,created_at,...c}=p;c.name+=" (copy)";done(await sb.from("products").insert(c),"Copied")};
 window.togP=async id=>{const p=S.products.find(x=>x.id===id);done(await sb.from("products").update({active:!p.active}).eq("id",id))};
 window.importP=async()=>{
@@ -406,6 +426,127 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("#nInst").c
 window.instApp=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$("#nInst").classList.add("hide")};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
+
+/* ================= picture galleries + fullscreen viewer ================= */
+const imgs=p=>Array.isArray(p.images)&&p.images.length?p.images:(p.image_url?[p.image_url]:[]);
+const sellerTag=p=>p.seller_id&&S.sn&&S.sn[p.seller_id]?` • <span class="vf">🏪 ${esc(S.sn[p.seller_id])} ✔ verified</span>`:"";
+window.carS=(el,n)=>{const i=Math.round(el.scrollLeft/el.clientWidth);const c=$("#carCt");if(c)c.textContent=Math.min(n,i+1)};
+let LB={a:[],i:0};
+window.openLb=(arr,i)=>{if(!arr||!arr.length)return toast("No pictures");LB={a:arr,i:i||0};$("#lbS").innerHTML=arr.map(u=>`<div><img src="${esc(u)}" alt=""></div>`).join("");$("#lb").classList.add("on");requestAnimationFrame(()=>{$("#lbS").scrollLeft=LB.i*$("#lbS").clientWidth;lbC()})};
+window.closeLb=()=>$("#lb").classList.remove("on");
+function lbC(){const e=$("#lbS"),i=Math.round(e.scrollLeft/(e.clientWidth||1));LB.i=i;$("#lbCt").textContent=(i+1)+" / "+LB.a.length+"  •  swipe ↔"}
+window.lbGo=d=>{const e=$("#lbS");e.scrollTo({left:(LB.i+d)*e.clientWidth,behavior:"smooth"})};
+$("#lbS").addEventListener("scroll",lbC);
+addEventListener("keydown",e=>{if(!$("#lb").classList.contains("on"))return;if(e.key==="Escape")closeLb();if(e.key==="ArrowRight")lbGo(1);if(e.key==="ArrowLeft")lbGo(-1)});
+window.lbP=(id,k)=>openLb(imgs(S.products.find(x=>x.id===id)||{}),k);
+
+S.gal=[];S.sn=S.sn||{};
+async function shrink(f){if(!f.type.startsWith("image/")||f.type==="image/gif")return f;try{const b=await createImageBitmap(f),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.82))}catch(e){return f}}
+function galHTML(){return S.gal.map((u,i)=>`<div><img src="${esc(u)}" alt=""><button style="left:2px" onclick="galMain(${i})">${i?"★ main":"MAIN"}</button><button style="right:2px" onclick="galDel(${i})">✕</button></div>`).join("")||'<span class="mut">No pictures yet</span>'}
+function galUI(r){if(r)S.gal=[];return `<label>Pictures (add as many as you want, the first is the main photo)</label><input type="file" accept="image/*" multiple onchange="galUp(this)"><div class="gal" id="galBox">${galHTML()}</div><div class="row"><input id="galU" placeholder="…or paste an image link" style="flex:1"><button class="btn sm" type="button" onclick="galLink()">Add</button></div>`}
+window.galUp=async inp=>{if(!S.user)return toast("Login first");toast("Uploading…");for(const f of inp.files){const b=await shrink(f),path=S.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,7)+".jpg",u=await sb.storage.from("shop").upload(path,b,{contentType:b.type||"image/jpeg"});if(u.error){toast(u.error.message);continue}S.gal.push(sb.storage.from("shop").getPublicUrl(path).data.publicUrl)}inp.value="";$("#galBox").innerHTML=galHTML();toast("Uploaded ✅")};
+window.galLink=()=>{const v=$("#galU").value.trim();if(!/^https?:\/\//i.test(v))return toast("Enter a full image link");S.gal.push(v);$("#galU").value="";$("#galBox").innerHTML=galHTML()};
+window.galDel=i=>{S.gal.splice(i,1);$("#galBox").innerHTML=galHTML()};
+window.galMain=i=>{const[u]=S.gal.splice(i,1);S.gal.unshift(u);$("#galBox").innerHTML=galHTML()};
+
+/* ================= seller accounts ================= */
+S.me=null;S.stab="prod";S.sales=[];S.sellers=[];S.sfilt="pending";S.editSP=0;
+async function loadSeller(){
+  if(!S.user){S.me=null;return renderSeller()}
+  const r=await sb.from("sellers").select("*").eq("user_id",S.user.id).maybeSingle();S.me=r.data||null;
+  if(S.me&&S.me.status==="approved"){const q=await sb.rpc("my_sales");S.sales=q.data||[]}
+  renderSeller();
+}
+const ID_TYPES=["UMID","Passport","Driver's License","PhilSys National ID","PRC ID","Postal ID","Voter's ID","SSS ID","Other government ID"];
+function sellerForm(me){const v=(k)=>esc(me?me[k]:"");return `<div class="card"><h3>Apply as a seller</h3>
+  <p class="mut" style="margin:6px 0">🔒 Your ID photos are stored privately and are seen only by the shop admin to verify you. Fake details = permanent ban.</p>
+  <label>Shop / store name</label><input id="sn_shop" value="${v("shop_name")}">
+  <label>Full legal name (as on your ID)</label><input id="sn_name" value="${v("full_name")}">
+  <label>Birthdate</label><input id="sn_bd" type="date" value="${v("birthdate")}">
+  <label>Mobile number</label><input id="sn_phone" type="tel" value="${v("phone")}">
+  <label>Complete address</label><textarea id="sn_addr" rows="2">${v("address")}</textarea>
+  <label>ID type</label><select id="sn_idt">${ID_TYPES.map(t=>`<option ${me&&me.id_type===t?"selected":""}>${t}</option>`).join("")}</select>
+  <label>ID number</label><input id="sn_idn" value="${v("id_number")}">
+  <label>📷 ID photo – front ${me&&me.id_front?"(already uploaded)":"(required)"}</label><input id="sn_f" type="file" accept="image/*">
+  <label>📷 ID photo – back (optional)</label><input id="sn_b" type="file" accept="image/*">
+  <label>🤳 Selfie holding your ID ${me&&me.selfie?"(already uploaded)":"(required)"}</label><input id="sn_s" type="file" accept="image/*">
+  <label>Payout details (GCash / bank name, number, account name)</label><textarea id="sn_pay" rows="2">${v("payout")}</textarea>
+  <label>What will you sell?</label><input id="sn_cat" value="${v("sell_cat")}" placeholder="e.g. Arduino boards, sensors">
+  <label><input id="sn_ok" type="checkbox" style="width:auto"> I confirm all information and my ID are genuine. I will sell only legal, authentic items (no jammers or other illegal devices, weapons, counterfeit or stolen goods). Scam attempts lead to a permanent ban and may be reported.</label>
+  <button class="btn pri" style="width:100%" id="sn_go" onclick="applySeller()">Submit application</button></div>`}
+async function upId(id,old,tag){const f=$("#"+id).files[0];if(!f)return old||null;const b=await shrink(f),path=S.user.id+"/"+tag+"-"+Date.now()+".jpg",r=await sb.storage.from("seller-ids").upload(path,b,{contentType:"image/jpeg"});if(r.error)throw r.error;return path}
+window.applySeller=async()=>{
+  const g=i=>$("#"+i).value.trim(),me=S.me,btn=$("#sn_go");
+  const o={shop_name:g("sn_shop"),full_name:g("sn_name"),birthdate:g("sn_bd")||null,phone:g("sn_phone"),address:g("sn_addr"),id_type:$("#sn_idt").value,id_number:g("sn_idn"),payout:g("sn_pay"),sell_cat:g("sn_cat")};
+  if(!o.shop_name||!o.full_name||!o.birthdate||!o.phone||!o.address||!o.id_number||!o.payout)return toast("Please fill in all required fields");
+  if((Date.now()-new Date(o.birthdate))/31557600000<18)return toast("You must be 18 or older to sell");
+  if(o.phone.replace(/\D/g,"").length<10)return toast("Enter a valid mobile number");
+  if(!(me&&me.id_front)&&!$("#sn_f").files[0])return toast("Upload the front of your ID");
+  if(!(me&&me.selfie)&&!$("#sn_s").files[0])return toast("Upload a selfie holding your ID");
+  if(!$("#sn_ok").checked)return toast("Please tick the confirmation box");
+  btn.disabled=true;btn.textContent="Uploading…";
+  try{
+    o.id_front=await upId("sn_f",me&&me.id_front,"front");o.id_back=await upId("sn_b",me&&me.id_back,"back");o.selfie=await upId("sn_s",me&&me.selfie,"selfie");
+    const r=await sb.from("sellers").upsert({...o,user_id:S.user.id,email:S.user.email,agreed:true},{onConflict:"user_id"});
+    if(r.error)throw r.error;toast("Application sent ✅");await loadSeller();
+  }catch(e){toast(e.code==="23505"?"This ID is already registered to another account":e.message)}
+  btn.disabled=false;btn.textContent="Submit application";
+};
+function renderSeller(){
+  const B=$("#sellBody"),me=S.me;
+  if(!S.user){B.innerHTML='<div class="card"><p>Log in or create a free account to apply as a seller.</p><p class="mut" style="margin:6px 0">Sellers are verified with a valid ID to protect buyers from scams.</p><button class="btn pri" onclick="ov(\'#ovAuth\',1)">Login / Sign up</button></div>';return}
+  if(!me||me.status==="rejected"){B.innerHTML=(me?`<div class="banner" style="border-color:#ff4d6d">❌ Application rejected: ${esc(me.note||"no reason given")}. Fix your details below and apply again.</div>`:"")+sellerForm(me);return}
+  if(me.status==="pending"){B.innerHTML=`<div class="card"><h3>⏳ Application under review</h3><p class="mut" style="margin:8px 0">We're verifying your ID. You can start selling once you're approved.</p><p><b>${esc(me.shop_name)}</b> • ${esc(me.full_name)}</p><button class="btn" style="margin-top:8px" onclick="loadSeller()">🔄 Refresh status</button></div>`;return}
+  if(me.status==="suspended"){B.innerHTML=`<div class="banner" style="border-color:#ff4d6d">⛔ Your seller account is suspended: ${esc(me.note||"contact the shop")}.</div>`;return}
+  const mine=S.products.filter(p=>p.seller_id===S.user.id);
+  const tabs=`<div class="row" style="margin-bottom:8px">${[["prod","📦 My products"],["add","➕ "+(S.editSP?"Edit":"Add")+" product"],["sales","🧾 My sales"]].map(([k,l])=>`<button class="btn ${S.stab===k?"on":""}" onclick="S.stab='${k}';renderSeller()">${l}</button>`).join("")}</div><div class="banner">✅ Verified seller: <b>${esc(me.shop_name)}</b>. New products are checked by the admin before they go live.</div>`;
+  let h="";
+  if(S.stab==="prod"){
+    h=mine.map(p=>`<div class="card"><div class="row sp"><b>${esc(p.name)}</b><span class="badge ${p.status==="approved"?"s-delivered":p.status==="rejected"?"s-cancelled":"s-pending"}">${p.status==="approved"?(p.active?"live":"hidden"):p.status}</span></div><div class="mut">${m(p.price)} • stock ${p.stock} • ${imgs(p).length} photo(s)</div><div class="row" style="margin-top:6px"><button class="btn sm" onclick="spEdit(${p.id})">Edit</button><button class="btn sm" onclick="spStk(${p.id},-1)">−1</button><button class="btn sm" onclick="spStk(${p.id},1)">+1</button><button class="btn sm" onclick="spStk(${p.id},10)">+10</button><button class="btn sm del" onclick="spDel(${p.id})">Delete</button></div></div>`).join("")||'<p class="mut">You have no products yet. Tap ➕ Add product.</p>';
+  }else if(S.stab==="add"){
+    const e=S.editSP?mine.find(p=>p.id===S.editSP):null;if(e&&!S.galSet){S.gal=[...imgs(e)];S.galSet=1}
+    h=`<div class="card"><h4>${e?"Edit":"New"} product</h4><input type="hidden" id="sp_id" value="${e?e.id:""}"><label>Name</label><input id="sp_n" value="${esc(e?e.name:"")}"><div class="row"><div style="flex:1"><label>Price</label><input id="sp_p" type="number" step="0.01" value="${e?e.price:""}"></div><div style="flex:1"><label>Old price</label><input id="sp_o" type="number" step="0.01" value="${e&&e.old_price||""}"></div><div style="flex:1"><label>Stock</label><input id="sp_s" type="number" value="${e?e.stock:""}"></div></div><label>Category</label><input id="sp_c" value="${esc(e?e.category:"")}"><label>Description</label><textarea id="sp_d" rows="3">${esc(e?e.description:"")}</textarea>${galUI(!e)}<div class="row"><button class="btn pri" id="sp_go" onclick="saveSP()">Submit</button><button class="btn" onclick="S.editSP=0;S.galSet=0;S.stab='prod';renderSeller()">Cancel</button></div></div>`;
+  }else{
+    h=S.sales.map(o=>`<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="mut">${new Date(o.created_at).toLocaleString()}<br>📦 Ship to: ${esc(o.customer_name)} • ${esc(o.phone)}<br>${esc(o.address)}<br>${o.payment==="cod"?"💵 COD":"📲 Paid by transfer"}</div>${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}</div>`).join("")||'<p class="mut">No sales yet.</p>';
+  }
+  B.innerHTML=tabs+h;
+}
+window.saveSP=async()=>{
+  const n=$("#sp_n").value.trim(),pr=$("#sp_p").value;if(!n||pr==="")return toast("Name and price are required");
+  if(!S.gal.length)return toast("Add at least one picture");
+  const o={name:n,price:+pr,old_price:$("#sp_o").value?+$("#sp_o").value:null,stock:+$("#sp_s").value||0,category:$("#sp_c").value.trim()||"General",description:$("#sp_d").value.trim(),image_url:S.gal[0],images:S.gal},id=+$("#sp_id").value;
+  const r=id?await sb.from("products").update(o).eq("id",id):await sb.from("products").insert({...o,seller_id:S.user.id});
+  if(r.error)return toast(r.error.message);
+  S.editSP=0;S.galSet=0;S.stab="prod";await loadProducts();renderSeller();toast(id?"Saved ✅":"Submitted for admin approval ✅");
+};
+window.spEdit=id=>{S.editSP=id;S.galSet=0;S.stab="add";renderSeller()};
+window.spStk=async(id,d)=>{const p=S.products.find(x=>x.id===id);const r=await sb.from("products").update({stock:Math.max(0,p.stock+d)}).eq("id",id);if(r.error)return toast(r.error.message);await loadProducts();renderSeller()};
+window.spDel=async id=>{if(!confirm("Delete this product?"))return;const r=await sb.from("products").delete().eq("id",id);if(r.error)return toast(r.error.message);await loadProducts();renderSeller()};
+
+/* ---- admin: approve sellers and their products ---- */
+function sellAdmin(){
+  const L=(S.sellers||[]).filter(x=>S.sfilt==="all"||x.status===S.sfilt);
+  const cnt=k=>(S.sellers||[]).filter(x=>x.status===k).length;
+  return `<div class="row" style="margin-bottom:8px">${["pending","approved","rejected","suspended","all"].map(k=>`<button class="btn sm ${S.sfilt===k?"on":""}" onclick="S.sfilt='${k}';admView()">${k}${k!=="all"?" ("+cnt(k)+")":""}</button>`).join("")}</div>`+
+  (L.map(x=>`<div class="card"><div class="row sp"><b>🏪 ${esc(x.shop_name)}</b><span class="badge s-${x.status==="approved"?"delivered":x.status==="pending"?"pending":"cancelled"}">${x.status}</span></div>
+  <div class="mut">👤 ${esc(x.full_name)} • 🎂 ${esc(x.birthdate||"")}<br>📞 ${esc(x.phone)} • ✉ ${esc(x.email||"")}<br>📍 ${esc(x.address)}<br>🪪 ${esc(x.id_type)}: <b>${esc(x.id_number)}</b><br>💳 ${esc(x.payout||"")}<br>🛍 ${esc(x.sell_cat||"")} • applied ${new Date(x.created_at).toLocaleDateString()}${x.note?`<br>📝 ${esc(x.note)}`:""}</div>
+  <div class="row" style="margin-top:8px"><button class="btn sm" onclick="viewIds('${x.user_id}')">🪪 View ID photos</button>${x.status!=="approved"?`<button class="btn sm pri" onclick="selAct('${x.user_id}','approved')">✅ Approve</button>`:""}${x.status==="pending"?`<button class="btn sm del" onclick="selAct('${x.user_id}','rejected')">❌ Reject</button>`:""}${x.status==="approved"?`<button class="btn sm del" onclick="selAct('${x.user_id}','suspended')">⛔ Suspend</button>`:""}</div></div>`).join("")||'<p class="mut">No sellers here.</p>');
+}
+window.viewIds=async uid=>{const x=S.sellers.find(y=>y.user_id===uid),urls=[];for(const pth of [x.id_front,x.id_back,x.selfie].filter(Boolean)){const r=await sb.storage.from("seller-ids").createSignedUrl(pth,300);if(r.data)urls.push(r.data.signedUrl)}if(!urls.length)return toast("No ID photos found");toast("Order: ID front → ID back → selfie");openLb(urls,0)};
+window.selAct=async(uid,st)=>{let note="";if(st!=="approved"){note=(prompt("Reason (the seller will see this):")||"").trim();if(!note)return toast("A reason is required")}
+  const r=await sb.from("sellers").update({status:st,note,reviewed_at:new Date().toISOString()}).eq("user_id",uid);if(r.error)return toast(r.error.message);
+  if(st==="suspended")await sb.from("products").update({active:false}).eq("seller_id",uid);
+  await loadProducts();await loadAdmin();toast("Seller "+st)};
+function pendCard(){const l=S.products.filter(p=>p.status==="pending");if(!l.length)return"";return `<div class="card" style="border-color:var(--b)"><h4>⏳ Seller products waiting for approval (${l.length})</h4>${l.map(p=>`<div class="ln"><span><b>${esc(p.name)}</b> • ${m(p.price)}<br><span class="mut">🏪 ${esc(S.sn[p.seller_id]||"seller")} • ${imgs(p).length} photo(s)</span></span><span class="row"><button class="btn sm" onclick="lbP(${p.id},0)">👁</button><button class="btn sm pri" onclick="appP(${p.id},1)">Approve</button><button class="btn sm del" onclick="appP(${p.id},0)">Reject</button></span></div>`).join("")}</div>`}
+window.appP=async(id,ok)=>done(await sb.from("products").update(ok?{active:true,status:"approved"}:{active:false,status:"rejected"}).eq("id",id),ok?"Approved ✅":"Rejected");
+
+
+function sugHTML(p){
+  const pool=S.products.filter(x=>x.active&&x.id!==p.id&&x.stock>0);
+  const L=[...pool.filter(x=>x.category===p.category),...pool.filter(x=>x.category!==p.category)].slice(0,10);
+  if(!L.length)return"";
+  return `<h4 style="margin-top:16px">✨ You may also like</h4><div class="sug">${L.map(x=>`<div class="sg" onclick="showP(${x.id})"><div class="sgi">${imgs(x)[0]?`<img src="${esc(imgs(x)[0])}" loading="lazy" alt="">`:"🛒"}</div><div class="sgn">${esc(x.name)}</div><b class="price">${m(x.price)}</b></div>`).join("")}</div>`;
+}
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
 </script>
