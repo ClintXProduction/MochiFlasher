@@ -102,7 +102,7 @@ label{font-size:.78rem;color:var(--mut)}
 
 <main id="v-shop">
   <div class="hero"><h1 id="ttl">CLTX4 Shop</h1><p class="mut" id="sub"></p></div>
-  <div id="ann"></div>
+  <div id="heroBan"></div><div id="ann"></div>
   <div class="row"><input id="q" placeholder="🔍 Search products…" style="flex:1;min-width:150px"><select id="sort" style="width:auto"><option value="custom">Recommended</option><option value="new">Newest</option><option value="lo">Price ↑</option><option value="hi">Price ↓</option><option value="az">A–Z</option><option value="top">Top rated</option><option value="hot">Featured</option></select><button class="btn" id="bWish" onclick="S.onlyW=!S.onlyW;renderShop()">♥ Wishlist</button></div>
   <div class="row" id="chips" style="margin:6px 0"></div>
   <div class="grid" id="grid"></div>
@@ -149,7 +149,7 @@ label{font-size:.78rem;color:var(--mut)}
 <script>
 const SB_URL="https://zimaxfdivtlxzmphlntv.supabase.co";
 const SB_KEY="sb_publishable_gI3YC-jGC-7a7BdFRO6OiQ_BLsI1xPI";
-const CUR="₱"; // change to $ or any currency
+let CUR="₱"; // change to $ or any currency
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const m=n=>CUR+Number(n||0).toFixed(2);
@@ -176,6 +176,7 @@ const mask=e=>(e||"user").split("@")[0].slice(0,3)+"***";
 
 /* ---------- shop ---------- */
 function renderShop(){
+  if(!window._pv)applyBrand(S.set);
   const s=S.set;$("#ttl").textContent=s.name;$("#sub").textContent=s.tagline||"";$("#brandN").textContent=(s.name||"CLTX4").split(" ")[0].toUpperCase();document.title=s.name;
   $("#ann").innerHTML=(s.open===false?'<div class="banner" style="border-color:#ff4d6d">🔒 Store is closed right now. Orders are paused.</div>':"")+(s.sale_end&&new Date(s.sale_end)>new Date()?`<div class="banner">⏰ <b>${esc(s.sale_text||"Flash sale")}</b> — ends in <span id="cd"></span></div>`:"")+(s.member_pct>0?`<div class="banner">⭐ Members get ${s.member_pct}% off — create a free account!</div>`:"")+(s.announcement?`<div class="banner">📢 ${esc(s.announcement)}</div>`:"")+(s.free_over>0?`<div class="banner">🚚 Free shipping on orders over ${m(s.free_over)}</div>`:"");
   const cats=["All",...new Set(S.products.map(p=>p.category||"General"))];
@@ -279,7 +280,7 @@ window.cancelO=async id=>{if(!confirm("Cancel order #"+id+"?"))return;const r=aw
 
 
 /* ---------- admin ---------- */
-const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["set","⚙ Settings"]];
+const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["look","🎨 Appearance"],["set","⚙ Settings"]];
 async function loadAdmin(){
   if(!S.admin)return;
   const [o,c]=await Promise.all([sb.from("orders").select("*").order("id",{ascending:false}),sb.from("coupons").select("*")]);
@@ -291,6 +292,7 @@ function ordList(){
   return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}<br>${o.lat!=null?`📍 <a style="color:var(--b)" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">GPS verified • open map (±${o.loc_acc||"?"} m)</a>`:"⚠ No GPS location"}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
 }
 function admView(){
+  window._pv=0;if(S.set)applyBrand(S.set);
   $("#admTabs").innerHTML=TABS.map(([k,l])=>`<button class="btn ${S.tab===k?"on":""}" onclick="tab('${k}')">${l}</button>`).join("");
   const O=S.orders,live=O.filter(o=>o.status!=="cancelled");let h="";
   if(S.tab==="dash"){
@@ -313,6 +315,8 @@ function admView(){
     h=S.rev.map(x=>`<div class="card"><div class="row sp"><b>${esc(S.products.find(p=>p.id===x.product_id)?.name||"?")}</b><button class="btn sm del" onclick="delR(${x.id})">Delete</button></div><span class="star">${stars(x.rating)}</span> <span class="mut">${esc(x.email||"")}</span><p>${esc(x.comment||"")}</p></div>`).join("")||'<p class="mut">No reviews yet.</p>';
   }else if(S.tab==="sell"){
     h=sellAdmin();
+  }else if(S.tab==="look"){
+    h=lookView();
   }else if(S.tab==="cpn"){
     h=`<div class="card"><h4>New coupon</h4><div class="row"><input id="cc1" placeholder="CODE" style="flex:1"><input id="cc2" type="number" placeholder="% off" style="width:90px"></div><button class="btn pri" onclick="addC()">Add</button></div>`+S.coupons.map(c=>`<div class="ln card"><span><b>${esc(c.code)}</b> • ${c.percent}% ${c.active?"":"(off)"}</span><span class="row"><button class="btn sm" onclick="togC('${esc(c.code)}',${!c.active})">${c.active?"Disable":"Enable"}</button><button class="btn sm del" onclick="delC('${esc(c.code)}')">✕</button></span></div>`).join("");
   }else{
@@ -386,7 +390,7 @@ var AC="#ff2d4a";
 const cv=$("#bg"),cx=cv.getContext("2d");let dr=[];
 function rs(){cv.width=innerWidth;cv.height=innerHeight;dr=Array.from({length:Math.floor(cv.width/16)},()=>Math.random()*cv.height/16)}
 addEventListener("resize",rs);rs();
-setInterval(()=>{cx.fillStyle="rgba(7,8,12,.13)";cx.fillRect(0,0,cv.width,cv.height);cx.fillStyle=AC+"66";cx.font="14px monospace";
+setInterval(()=>{if(BGA!=="rain"){drawBg();return}cx.globalCompositeOperation="destination-out";cx.fillStyle="rgba(0,0,0,.13)";cx.fillRect(0,0,cv.width,cv.height);cx.globalCompositeOperation="source-over";cx.fillStyle=AC+"66";cx.font="14px monospace";
   dr.forEach((y,i)=>{cx.fillText(Math.random()>.5?"1":"0",i*16,y*16);dr[i]=y*16>cv.height&&Math.random()>.975?0:y+1})},65);
 
 /* ---------- theme ---------- */
@@ -564,8 +568,8 @@ function receiptHTML(o,op){
   (op.st||[]).forEach(k=>{if(k==="cod")sk.push([cod?`💵 COD: COLLECT ${m(o.total)}`:"✅ PREPAID",false]);else if(STK[k])sk.push([STK[k],STK_RED.includes(k)])});
   if(op.cs)sk.push([op.cs,false]);
   const d=new Date(o.created_at).toLocaleString(),nm=esc(S.set.name||"CLTX4 Shop");
-  const logo='<svg viewBox="0 0 48 48" width="34" height="34"><circle cx="24" cy="24" r="22" fill="#0b0b10" stroke="#ff2d4a" stroke-width="2.5"/><path d="M14 18l7 6-7 6" fill="none" stroke="#ff2d4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 31h9" stroke="#ff7a18" stroke-width="3" stroke-linecap="round"/></svg>';
-  const pg={a6:["105mm 148mm","5mm","95mm","11px"],a4:["A4","12mm","186mm","13px"],th:["58mm auto","2mm","54mm","10px"]}[op.lay]||["105mm 148mm","5mm","95mm","11px"];
+  const logo0='<svg viewBox="0 0 48 48" width="34" height="34"><circle cx="24" cy="24" r="22" fill="#0b0b10" stroke="#ff2d4a" stroke-width="2.5"/><path d="M14 18l7 6-7 6" fill="none" stroke="#ff2d4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 31h9" stroke="#ff7a18" stroke-width="3" stroke-linecap="round"/></svg>';
+  const logo=S.set.logo_url?`<img src="${esc(S.set.logo_url)}" style="height:34px;width:34px;object-fit:contain;border-radius:50%">`:logo0;const pg={a6:["105mm 148mm","5mm","95mm","11px"],a4:["A4","12mm","186mm","13px"],th:["58mm auto","2mm","54mm","10px"]}[op.lay]||["105mm 148mm","5mm","95mm","11px"];
   return `<!doctype html><html><head><meta charset="utf-8"><title>Order #${o.id}</title><style>
 @page{size:${pg[0]};margin:${pg[1]}}*{box-sizing:border-box;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:system-ui,Arial,sans-serif;color:#111;background:#fff;padding:6px}
@@ -605,6 +609,68 @@ window.printO=id=>{
   ov("#ovPrint",1);prView();
 };
 window.prNow=()=>{const f=$("#prF").contentWindow;f.focus();f.print()};
+
+/* ================= appearance: logo, background, colors, banner, footer ================= */
+var BGA="rain";let PT=[];
+function drawBg(){
+  const w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);if(BGA==="none")return;
+  if(!PT.length||PT.mode!==BGA){PT=Array.from({length:BGA==="stars"?120:55},()=>({x:Math.random()*w,y:Math.random()*h,v:Math.random()*.6+.2,r:Math.random()*1.6+.4}));PT.mode=BGA}
+  cx.fillStyle=AC;
+  if(BGA==="stars"){PT.forEach(q=>{q.y+=q.v*.4;if(q.y>h)q.y=0;cx.globalAlpha=.3+.7*Math.abs(Math.sin(Date.now()/700+q.x));cx.beginPath();cx.arc(q.x,q.y,q.r,0,7);cx.fill()});cx.globalAlpha=1;return}
+  PT.forEach(q=>{q.x+=q.v;q.y-=q.v*.6;if(q.x>w)q.x=0;if(q.y<0)q.y=h;cx.globalAlpha=.55;cx.beginPath();cx.arc(q.x,q.y,q.r+1,0,7);cx.fill()});
+  cx.strokeStyle=AC;cx.globalAlpha=.15;cx.lineWidth=1;
+  for(let i=0;i<PT.length;i++)for(let j=i+1;j<PT.length;j++){const d=Math.hypot(PT[i].x-PT[j].x,PT[i].y-PT[j].y);if(d<110){cx.beginPath();cx.moveTo(PT[i].x,PT[i].y);cx.lineTo(PT[j].x,PT[j].y);cx.stroke()}}
+  cx.globalAlpha=1;
+}
+const okUrl=u=>/^https?:\/\//i.test(u||"");
+function applyBrand(s){
+  const r=document.documentElement.style;
+  CUR=s.currency||"₱";
+  if(s.acc1){r.setProperty("--a",s.acc1);r.setProperty("--b",s.acc2||s.acc1);AC=s.acc1;$("#dots").classList.add("hide")}
+  else{$("#dots").classList.remove("hide");if(window.applyTheme)applyTheme(ld("c4theme",0))}
+  r.setProperty("--bg",s.bg_color||"#07080c");
+  let bi=$("#bgImg");if(!bi){document.body.insertAdjacentHTML("afterbegin",'<div id="bgImg" style="position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center"></div>');bi=$("#bgImg")}
+  const d=(s.bg_dim==null?60:s.bg_dim)/100;
+  bi.style.backgroundImage=okUrl(s.bg_url)?`linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d})),url("${String(s.bg_url).replace(/"/g,"%22")}")`:"none";
+  BGA=s.bg_anim||"rain";
+  const br=$(".brand").firstElementChild;
+  br.outerHTML=okUrl(s.logo_url)?`<img src="${esc(s.logo_url)}" alt="" style="height:38px;width:38px;object-fit:contain;border-radius:50%">`:(br.tagName==="IMG"?'<svg viewBox="0 0 48 48" width="38" height="38"><circle cx="24" cy="24" r="22" fill="#0b0b10" stroke="#ff2d4a" stroke-width="2.5"/><path d="M14 18l7 6-7 6" fill="none" stroke="#ff2d4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 31h9" stroke="#ff7a18" stroke-width="3" stroke-linecap="round"/></svg>':br.outerHTML);
+  if(okUrl(s.logo_url)){let ic=document.querySelector("link[rel=icon]");if(!ic){ic=document.createElement("link");ic.rel="icon";document.head.appendChild(ic)}ic.href=s.logo_url}
+  $("#heroBan").innerHTML=okUrl(s.hero_url)?`${okUrl(s.hero_link)?`<a href="${esc(s.hero_link)}" target="_blank" rel="noopener">`:"<div>"}<img src="${esc(s.hero_url)}" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:14px;margin:6px 0">${okUrl(s.hero_link)?"</a>":"</div>"}`:"";
+  let f=$("#foot");if(!f){$(".wrap").insertAdjacentHTML("beforeend",'<footer id="foot" class="mut" style="text-align:center;padding:24px 0;font-size:.82rem"></footer>');f=$("#foot")}
+  const ph=(s.contact_phone||"").replace(/[^\d+]/g,"");
+  f.innerHTML=[s.foot_text?esc(s.foot_text):"",ph?`<a style="color:var(--b)" href="tel:${ph}">📞 ${esc(s.contact_phone)}</a>`:"",okUrl(s.contact_fb)?`<a style="color:var(--b)" href="${esc(s.contact_fb)}" target="_blank" rel="noopener">💬 Message us</a>`:"",/^\S+@\S+\.\S+$/.test(s.contact_email||"")?`<a style="color:var(--b)" href="mailto:${esc(s.contact_email)}">✉ ${esc(s.contact_email)}</a>`:""].filter(Boolean).join(" • ");
+}
+function lookView(){
+  const s=S.set;
+  const up=(k,l,url)=>`<div class="card"><h4>${l}</h4>${url?`<img src="${esc(url)}" alt="" style="max-width:100%;max-height:120px;border-radius:10px;margin:6px 0;display:block">`:'<p class="mut">None yet</p>'}<input type="file" accept="image/*" onchange="upBrand(this,'${k}')">${url?`<button class="btn sm del" onclick="clrBrand('${k}')">Remove</button>`:""}</div>`;
+  return up("logo_url","🖼 Logo",s.logo_url)+up("hero_url","🏞 Banner image (top of shop)",s.hero_url)+up("bg_url","🌄 Background image",s.bg_url)+
+  `<div class="card"><h4>🎨 Colors & animation</h4>
+  <div class="row"><div style="flex:1"><label>Accent 1</label><input id="lk_a1" type="color" value="${s.acc1||"#ff2d4a"}" oninput="lookPrev()"></div><div style="flex:1"><label>Accent 2</label><input id="lk_a2" type="color" value="${s.acc2||"#ff7a18"}" oninput="lookPrev()"></div><div style="flex:1"><label>Background</label><input id="lk_bg" type="color" value="${s.bg_color||"#07080c"}" oninput="lookPrev()"></div></div>
+  <label>Background image darkness: <span id="lk_dv">${s.bg_dim==null?60:s.bg_dim}</span>%</label><input id="lk_dm" type="range" min="0" max="90" value="${s.bg_dim==null?60:s.bg_dim}" oninput="lookPrev()">
+  <label>Background animation</label><select id="lk_an" onchange="lookPrev()">${[["rain","💻 Code rain"],["particles","✨ Connected particles"],["stars","⭐ Twinkling stars"],["none","🚫 None (best for slow phones)"]].map(([k,l])=>`<option value="${k}" ${(s.bg_anim||"rain")===k?"selected":""}>${l}</option>`).join("")}</select>
+  <label><input id="lk_dc" type="checkbox" style="width:auto" ${s.acc1?"":"checked"} onchange="lookPrev()"> Use default colors (visitors can choose their own theme)</label></div>
+  <div class="card"><h4>📞 Footer, contact & currency</h4><label>Footer text</label><input id="lk_ft" value="${esc(s.foot_text)}"><label>Phone</label><input id="lk_ph" value="${esc(s.contact_phone)}"><label>Facebook / Messenger link</label><input id="lk_fb" value="${esc(s.contact_fb)}" placeholder="https://m.me/yourpage"><label>Email</label><input id="lk_em" value="${esc(s.contact_email)}"><label>Banner link (optional)</label><input id="lk_hl" value="${esc(s.hero_link)}" placeholder="https://…"><label>Currency symbol</label><input id="lk_cu" value="${esc(s.currency||"₱")}" maxlength="4" style="max-width:100px"></div>
+  <div class="row"><button class="btn pri" onclick="saveLook()">💾 Save appearance</button><button class="btn del" onclick="resetLook()">Reset to default</button></div>
+  <div class="card"><h4>🧰 Tools</h4><div class="row"><button class="btn" onclick="csvP()">⬇ Export products (CSV)</button></div></div>`;
+}
+function lookVals(){const g=i=>$("#"+i).value.trim(),dc=$("#lk_dc").checked;return{acc1:dc?null:$("#lk_a1").value,acc2:dc?null:$("#lk_a2").value,bg_color:$("#lk_bg").value==="#07080c"?null:$("#lk_bg").value,bg_dim:+$("#lk_dm").value,bg_anim:$("#lk_an").value,foot_text:g("lk_ft"),contact_phone:g("lk_ph"),contact_fb:g("lk_fb"),contact_email:g("lk_em"),hero_link:g("lk_hl"),currency:g("lk_cu")||"₱"}}
+window.lookPrev=()=>{window._pv=1;const v=lookVals();$("#lk_dv").textContent=v.bg_dim;applyBrand({...S.set,...v})};
+window.saveLook=async()=>{const v=lookVals();for(const k of ["contact_fb","hero_link"])if(v[k]&&!okUrl(v[k]))return toast("Links must start with https://");
+  const r=await sb.from("shop_settings").update(v).eq("id",1);if(r.error)return toast(/column/i.test(r.error.message)?"Run shop-upgrade5.sql in Supabase first":r.error.message);
+  await loadSettings();admView();toast("Appearance saved ✅")};
+window.resetLook=async()=>{if(!confirm("Reset logo, background, colors, banner and footer to default?"))return;
+  const r=await sb.from("shop_settings").update({logo_url:null,hero_url:null,hero_link:null,bg_url:null,bg_color:null,bg_dim:60,bg_anim:"rain",acc1:null,acc2:null,foot_text:null,contact_phone:null,contact_fb:null,contact_email:null,currency:null}).eq("id",1);
+  if(r.error)return toast(r.error.message);await loadSettings();admView();toast("Reset ✅")};
+window.upBrand=async(inp,k)=>{const f=inp.files[0];if(!f)return;toast("Uploading…");
+  let b=f;if(f.size>1500000)b=await shrink(f);const ext=(b.type||"image/jpeg").split("/")[1].replace("jpeg","jpg").replace("svg+xml","svg"),path="brand/"+Date.now()+"-"+k+"."+ext;
+  const u=await sb.storage.from("shop").upload(path,b,{contentType:b.type||"image/jpeg"});if(u.error)return toast(u.error.message);
+  const r=await sb.from("shop_settings").update({[k]:sb.storage.from("shop").getPublicUrl(path).data.publicUrl}).eq("id",1);
+  if(r.error)return toast(/column/i.test(r.error.message)?"Run shop-upgrade5.sql in Supabase first":r.error.message);
+  await loadSettings();admView();toast("Saved ✅")};
+window.clrBrand=async k=>{const r=await sb.from("shop_settings").update({[k]:null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();admView()};
+window.csvP=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const rows=[["id","name","price","old_price","stock","category","active","featured","description","image"],...S.products.map(p=>[p.id,p.name,p.price,p.old_price,p.stock,p.category,p.active,p.featured,p.description,p.image_url])];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download="products.csv";a.click()};
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
 </script>
