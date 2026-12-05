@@ -136,6 +136,14 @@ label{font-size:.78rem;color:var(--mut)}
 <div class="ov" id="ovPop"><div class="sheet" id="popBody"></div></div>
 <div class="ov" id="ovTrack"><div class="sheet"><div class="row sp"><h3>🔎 Track order</h3><button class="btn sm" onclick="ov('#ovTrack',0)">✕</button></div><label>Order number</label><input id="tid" type="number"><label>Phone used on the order</label><input id="tph"><button class="btn pri" style="width:100%" onclick="track()">Track</button><div id="tres" style="margin-top:10px"></div></div></div>
 <div id="lb"><div class="lbtop"><span id="lbCt"></span><button class="btn sm" onclick="closeLb()">✕ Close</button></div><div class="lbw"><button class="lbn" style="left:8px" onclick="lbGo(-1)">‹</button><div id="lbS"></div><button class="lbn" style="right:8px" onclick="lbGo(1)">›</button></div></div>
+<div class="ov" id="ovPrint"><div class="sheet" style="max-width:640px">
+  <div class="row sp"><h3>🧾 Receipt / Shipping label</h3><button class="btn sm" onclick="ov('#ovPrint',0)">✕</button></div>
+  <label>Layout</label><select id="pr_lay" onchange="prView()"><option value="a6">📦 Shipping label (A6)</option><option value="a4">📄 Full receipt (A4)</option><option value="th">🧾 Thermal 58mm</option></select>
+  <div id="prSt"><label>Stickers to show on the package</label><div class="row" id="prStBox" style="margin-bottom:6px"></div><label>Custom sticker text</label><input id="pr_cs" oninput="prView()" placeholder="e.g. OPEN ON VIDEO"></div>
+  <div class="row" style="margin-bottom:8px"><label><input id="pr_pr" type="checkbox" style="width:auto" checked onchange="prView()"> Show prices</label><label><input id="pr_nt" type="checkbox" style="width:auto" checked onchange="prView()"> Show customer note</label></div>
+  <iframe id="prF" style="width:100%;height:360px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>
+  <button class="btn pri" style="width:100%;margin-top:10px" onclick="prNow()">🖨 Print / Save as PDF</button>
+</div></div>
 <div id="toast"></div>
 
 <script>
@@ -268,8 +276,7 @@ async function loadOrders(){
   <div class="row" style="margin-top:8px"><button class="btn sm" onclick="printO(${o.id})">🧾 Receipt</button><button class="btn sm" onclick="reorder(${o.id})">🔁 Reorder</button>${o.status==="pending"?`<button class="btn sm del" onclick="cancelO(${o.id})">Cancel order</button>`:""}</div></div>`}).join("")||'<p class="mut" style="text-align:center">No orders yet.</p>';
 }
 window.cancelO=async id=>{if(!confirm("Cancel order #"+id+"?"))return;const r=await sb.rpc("cancel_order",{oid:id});if(r.error)return toast(r.error.message);toast("Order cancelled");await loadProducts();loadOrders()};
-window.printO=id=>{const o=[...S.myOrders,...S.orders].find(x=>x.id===id);if(!o)return;const w=window.open("","_blank");if(!w)return toast("Allow pop-ups to print");
-  w.document.write(`<html><head><title>Receipt #${o.id}</title><style>body{font-family:sans-serif;max-width:480px;margin:20px auto}td{padding:4px 8px}</style></head><body><h2>${esc(S.set.name)}</h2><p>Order #${o.id} • ${new Date(o.created_at).toLocaleString()}<br>${esc(o.customer_name)} • ${esc(o.phone)}<br>${esc(o.address)}</p><table width="100%">${(o.items||[]).map(i=>`<tr><td>${esc(i.name)} × ${i.qty}</td><td align="right">${m(i.price*i.qty)}</td></tr>`).join("")}<tr><td>Shipping</td><td align="right">${m(o.ship)}</td></tr><tr><td><b>Total</b></td><td align="right"><b>${m(o.total)}</b></td></tr></table><p>Payment: ${esc(o.payment)} ${esc(o.pay_ref||"")}<br>Status: ${esc(o.status)}</p><script>onload=()=>print()<\/script></body></html>`);w.document.close()};
+
 
 /* ---------- admin ---------- */
 const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["set","⚙ Settings"]];
@@ -547,6 +554,57 @@ function sugHTML(p){
   if(!L.length)return"";
   return `<h4 style="margin-top:16px">✨ You may also like</h4><div class="sug">${L.map(x=>`<div class="sg" onclick="showP(${x.id})"><div class="sgi">${imgs(x)[0]?`<img src="${esc(imgs(x)[0])}" loading="lazy" alt="">`:"🛒"}</div><div class="sgn">${esc(x.name)}</div><b class="price">${m(x.price)}</b></div>`).join("")}</div>`;
 }
+
+/* ================= receipt / shipping label generator ================= */
+const STK={fragile:"⚠ FRAGILE",care:"HANDLE WITH CARE",up:"⬆ THIS SIDE UP",dry:"☂ KEEP DRY",bend:"DO NOT BEND",esd:"⚡ ANTI-STATIC • ELECTRONICS",heat:"KEEP AWAY FROM HEAT",cod:"💵 COD / PREPAID",rush:"🚀 PRIORITY",gift:"🎁 GIFT",open:"📹 OPEN ON VIDEO"};
+const STK_RED=["fragile","care","dry"];
+function receiptHTML(o,op){
+  const items=o.items||[],sub=items.reduce((a,i)=>a+i.price*i.qty,0),ship=Number(o.ship||0),disc=Math.max(0,sub+ship-Number(o.total)),cod=o.payment==="cod";
+  const sk=[];
+  (op.st||[]).forEach(k=>{if(k==="cod")sk.push([cod?`💵 COD: COLLECT ${m(o.total)}`:"✅ PREPAID",false]);else if(STK[k])sk.push([STK[k],STK_RED.includes(k)])});
+  if(op.cs)sk.push([op.cs,false]);
+  const d=new Date(o.created_at).toLocaleString(),nm=esc(S.set.name||"CLTX4 Shop");
+  const logo='<svg viewBox="0 0 48 48" width="34" height="34"><circle cx="24" cy="24" r="22" fill="#0b0b10" stroke="#ff2d4a" stroke-width="2.5"/><path d="M14 18l7 6-7 6" fill="none" stroke="#ff2d4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 31h9" stroke="#ff7a18" stroke-width="3" stroke-linecap="round"/></svg>';
+  const pg={a6:["105mm 148mm","5mm","95mm","11px"],a4:["A4","12mm","186mm","13px"],th:["58mm auto","2mm","54mm","10px"]}[op.lay]||["105mm 148mm","5mm","95mm","11px"];
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Order #${o.id}</title><style>
+@page{size:${pg[0]};margin:${pg[1]}}*{box-sizing:border-box;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:system-ui,Arial,sans-serif;color:#111;background:#fff;padding:6px}
+.rc{max-width:${pg[2]};margin:auto;font-size:${pg[3]};border:2px solid #111;border-radius:10px;overflow:hidden}
+.hd{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:3px solid #ff2d4a;background:#fff}
+.hd .nm{font-weight:900;letter-spacing:1px;font-size:1.25em}.hd .tg{font-size:.8em;color:#555}
+.no{margin-left:auto;text-align:right;border:2px solid #111;border-radius:8px;padding:3px 8px}.no small{display:block;font-size:.65em;letter-spacing:2px;color:#555}.no b{font-size:1.5em}
+.stk{padding:6px 8px;text-align:center;border-bottom:1px dashed #999}
+.sk{display:inline-block;border:2.5px solid #111;border-radius:6px;padding:3px 9px;margin:3px;font-weight:900;letter-spacing:1px;text-transform:uppercase;transform:rotate(-2deg);font-size:1.05em}
+.sk.r{border-color:#d00;color:#d00}
+.g{display:grid;grid-template-columns:${op.lay==="th"?"1fr":"1.3fr 1fr"};gap:0}
+.bx{padding:8px 10px;border-bottom:1px solid #ccc}.bx+.bx{${op.lay==="th"?"":"border-left:1px solid #ccc"}}
+h6{font-size:.7em;letter-spacing:2px;color:#ff2d4a;margin-bottom:3px}
+.to b{font-size:1.25em}
+table{width:100%;border-collapse:collapse}th{background:#111;color:#fff;font-size:.75em;text-align:left;padding:4px 8px}td{padding:4px 8px;border-bottom:1px solid #e3e3e3;vertical-align:top}.r{text-align:right}
+.tt{padding:6px 10px}.tt div{display:flex;justify-content:space-between;padding:1px 0}.tt .big{font-size:1.3em;font-weight:900;border-top:2px solid #111;margin-top:4px;padding-top:4px}
+.cod{margin:6px 10px;border:2px dashed #111;border-radius:8px;text-align:center;padding:6px;font-weight:900}
+.ft{text-align:center;font-size:.75em;color:#555;padding:6px;border-top:1px dashed #999}
+</style></head><body><div class="rc">
+<div class="hd">${logo}<div><div class="nm">${nm}</div><div class="tg">${esc(S.set.tagline||"")}</div></div><div class="no"><small>ORDER</small><b>#${o.id}</b></div></div>
+${sk.length?`<div class="stk">${sk.map(([t,r])=>`<span class="sk ${r?"r":""}">${esc(t)}</span>`).join("")}</div>`:""}
+<div class="g"><div class="bx to"><h6>SHIP TO</h6><b>${esc(o.customer_name)}</b><br>📞 ${esc(o.phone)}<br>${esc(o.address)}${op.note&&o.note?`<br><i>📝 ${esc(o.note)}</i>`:""}</div>
+<div class="bx"><h6>ORDER INFO</h6>${d}<br>Payment: <b>${cod?"Cash on delivery":"Transfer"}</b>${o.pay_ref?`<br>Ref: ${esc(o.pay_ref)}`:""}<br>Status: ${esc(o.status)}${o.coupon?`<br>Coupon: ${esc(o.coupon)}`:""}</div></div>
+<table><tr><th>Item</th><th class="r">Qty</th>${op.pr?'<th class="r">Amount</th>':""}</tr>${items.map(i=>`<tr><td>${esc(i.name)}</td><td class="r">${i.qty}</td>${op.pr?`<td class="r">${m(i.price*i.qty)}</td>`:""}</tr>`).join("")}</table>
+${op.pr?`<div class="tt"><div><span>Subtotal</span><span>${m(sub)}</span></div>${disc>0.005?`<div><span>Discount</span><span>−${m(disc)}</span></div>`:""}<div><span>Shipping</span><span>${ship?m(ship):"Free"}</span></div><div class="big"><span>TOTAL</span><span>${m(o.total)}</span></div></div>`:""}
+${cod&&op.pr?`<div class="cod">💵 CASH ON DELIVERY — COLLECT ${m(o.total)}</div>`:""}
+<div class="ft">Thank you for shopping at ${nm}! ❤</div></div></body></html>`;
+}
+function prOpts(){const o={lay:$("#pr_lay").value,st:S.admin?[...document.querySelectorAll(".pst:checked")].map(x=>x.value):[],cs:S.admin?$("#pr_cs").value.trim():"",pr:$("#pr_pr").checked,note:$("#pr_nt").checked};sv("c4prn",o);return o}
+window.prView=()=>{if(!S.prO)return;$("#prF").srcdoc=receiptHTML(S.prO,prOpts())};
+window.printO=id=>{
+  const o=[...S.myOrders,...S.orders,...(S.tk?[S.tk]:[])].find(x=>x.id===id);if(!o)return toast("Order not found");
+  S.prO=o;const sv0=ld("c4prn",{lay:"a6",st:["fragile"],cs:"",pr:true,note:true});
+  $("#prStBox").innerHTML=Object.entries(STK).map(([k,l])=>`<label class="chip" style="display:flex;align-items:center;gap:4px"><input class="pst" type="checkbox" value="${k}" style="width:auto;margin:0" ${(sv0.st||[]).includes(k)?"checked":""} onchange="prView()"> ${l}</label>`).join("");
+  $("#pr_lay").value=sv0.lay||"a6";$("#pr_cs").value=sv0.cs||"";$("#pr_pr").checked=sv0.pr!==false;$("#pr_nt").checked=sv0.note!==false;
+  $("#prSt").classList.toggle("hide",!S.admin);
+  ov("#ovPrint",1);prView();
+};
+window.prNow=()=>{const f=$("#prF").contentWindow;f.focus();f.print()};
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
 </script>
