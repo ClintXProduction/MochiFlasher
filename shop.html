@@ -60,6 +60,7 @@ label{font-size:.78rem;color:var(--mut)}
 .dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff3;cursor:pointer;display:inline-block}
 .cnt{background:var(--a);border-radius:99px;padding:0 7px;font-size:.72rem;margin-left:4px}
 </style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#07080c"><link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 <canvas id="bg"></canvas><div class="orb o1"></div><div class="orb o2"></div>
@@ -184,22 +185,25 @@ function renderCart(){
   <div class="ln"><span>Shipping</span><span>${c.fee?m(c.fee):"Free"}</span></div>${f>0&&c.fee>0?`<p class="mut">Add ${m(f-c.after)} more for free shipping 🚚</p>`:""}
   <div class="ln"><b>Total</b><b class="price">${m(c.tot)}</b></div>
   ${S.user?"":`<div class="banner">👤 Checking out as guest. <a href="#" onclick="ov('#ovCart',0);ov('#ovAuth',1);return false" style="color:var(--a)">Login / free account</a>${S.set.member_pct>0?` for ${S.set.member_pct}% off`:""}</div>`}
-  <h4 style="margin-top:12px">Delivery details</h4>${S.user?"":`<label>Email</label><input id="ce" type="email" placeholder="you@email.com">`}<label>Full name</label><input id="cn" value="${esc(pf.n)}"><label>Phone</label><input id="cp" value="${esc(pf.ph)}"><label>Address</label><textarea id="ca" rows="2">${esc(pf.ad)}</textarea><label>Note (optional)</label><input id="cnote">
-  <label>Payment method</label><select id="pay" onchange="$('#payBox').classList.toggle('hide',this.value==='cod')"><option value="cod">💵 Cash on delivery / pickup</option><option value="transfer">📲 Bank / e-wallet transfer</option></select>
-  <div id="payBox" class="hide card" style="margin:0 0 8px"><p style="white-space:pre-wrap;font-size:.85rem">${esc(S.set.pay_info||"Ask the seller for payment details.")}</p><label>Reference / transaction no.</label><input id="pref"></div>
+  <h4 style="margin-top:12px">Delivery details</h4>${S.user?"":`<label>Email</label><input id="ce" type="email" placeholder="you@email.com">`}<label>Full name</label><input id="cn" value="${esc(pf.n)}"><label>Phone</label><input id="cp" value="${esc(pf.ph)}"><label>Address</label><textarea id="ca" rows="2">${esc(pf.ad)}</textarea><div class="row"><button class="btn sm" type="button" onclick="getLoc()">📍 Use my current location${S.set.need_loc?" (required)":""}</button></div><p id="locSt" class="mut" style="margin-bottom:8px">${locTxt()}</p><label>Note (optional)</label><input id="cnote">
+  <label>Payment method</label>${payOpts()}
+  <div id="payBox" class="${S.set.cod_on===false?"":"hide"} card" style="margin:0 0 8px"><p style="white-space:pre-wrap;font-size:.85rem">${esc(S.set.pay_info||"Ask the seller for payment details.")}</p><label>Reference / transaction no.</label><input id="pref"></div>
   <button class="btn pri" style="width:100%" ${S.set.open===false?"disabled":""} onclick="order()">${S.set.open===false?"Store closed":"Place order"}</button>`;
 }
 window.applyC=async()=>{const c=$("#cpn").value.trim();if(!c){S.pct=0;S.code="";return renderCart()}const r=await sb.rpc("check_coupon",{c});S.pct=r.data||0;S.code=S.pct?c.toUpperCase():"";toast(S.pct?`Coupon applied: ${S.pct}% off`:"Invalid coupon");renderCart()};
 window.order=async()=>{
   if(S.set.open===false)return toast("Store is closed right now");
+  if(S.set.min_order>0&&sub()<Number(S.set.min_order))return toast("Minimum order is "+m(S.set.min_order));
+  if(S.set.need_loc&&!S.loc)return toast("Tap 📍 Use my current location to verify your address");
   const items=Object.entries(S.cart).map(([id,qty])=>({id:+id,qty}));
   const n=$("#cn").value.trim(),ph=$("#cp").value.trim(),ad=$("#ca").value.trim(),pay=$("#pay").value,ref=($("#pref")?.value||"").trim(),em=S.user?S.user.email:($("#ce")?.value||"").trim();
+  if(!$("#pay")?.value)return toast("No payment method is available right now");
   if(!n||!ph||!ad)return toast("Fill name, phone and address");
   if(!S.user&&!/^\S+@\S+\.\S+$/.test(em))return toast("Enter a valid email");
   if(pay!=="cod"&&!ref)return toast("Enter your payment reference");
-  const r=await sb.rpc("place_order",{p_name:n,p_phone:ph,p_address:ad,p_note:$("#cnote").value.trim(),p_items:items,p_coupon:S.code,p_payment:pay,p_ref:ref,p_email:em});
+  const r=await sb.rpc("place_order",{p_name:n,p_phone:ph,p_address:ad,p_note:$("#cnote").value.trim(),p_items:items,p_coupon:S.code,p_payment:pay,p_ref:ref,p_email:em,p_lat:S.loc?S.loc.lat:null,p_lng:S.loc?S.loc.lng:null,p_acc:S.loc?S.loc.acc:null});
   if(r.error)return toast(r.error.message);
-  sv("c4prof",{n,ph,ad});S.cart={};S.pct=0;S.code="";updCart();ov("#ovCart",0);await loadProducts();
+  sv("c4prof",{n,ph,ad});S.loc=null;S.cart={};S.pct=0;S.code="";updCart();ov("#ovCart",0);await loadProducts();
   $("#doneBody").innerHTML=`<div style="text-align:center"><div style="font-size:3rem">🎉</div><h3>Order #${r.data} placed!</h3><p class="mut" style="margin:8px 0">${S.user?"Track it in My Orders.":"Save your order number and phone to track it with 🔎 Track."}</p><button class="btn pri" onclick="ov('#ovDone',0)${S.user?";go('orders')":""}">OK</button></div>`;ov("#ovDone",1);
 };
 window.track=async()=>{
@@ -241,7 +245,7 @@ async function loadOrders(){
   $("#ordList").innerHTML=S.myOrders.map(o=>{const ix=flow.indexOf(o.status);return `<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="mut">${new Date(o.created_at).toLocaleString()} • ${o.payment==="cod"?"💵 COD":"📲 Transfer "+esc(o.pay_ref||"")}</div>
   <div class="row" style="margin:8px 0">${o.status==="cancelled"?'<span class="tl">cancelled</span>':flow.map((s,i)=>`<span class="tl ${i<=ix?"on":""}">${s}</span>`).join("")}</div>
   ${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}${Number(o.ship)?`<div class="ln"><span>Shipping</span><span>${m(o.ship)}</span></div>`:""}<div class="ln"><b>Total${o.coupon?` (${esc(o.coupon)})`:""}</b><b class="price">${m(o.total)}</b></div>
-  <div class="row" style="margin-top:8px"><button class="btn sm" onclick="printO(${o.id})">🧾 Receipt</button>${o.status==="pending"?`<button class="btn sm del" onclick="cancelO(${o.id})">Cancel order</button>`:""}</div></div>`}).join("")||'<p class="mut" style="text-align:center">No orders yet.</p>';
+  <div class="row" style="margin-top:8px"><button class="btn sm" onclick="printO(${o.id})">🧾 Receipt</button><button class="btn sm" onclick="reorder(${o.id})">🔁 Reorder</button>${o.status==="pending"?`<button class="btn sm del" onclick="cancelO(${o.id})">Cancel order</button>`:""}</div></div>`}).join("")||'<p class="mut" style="text-align:center">No orders yet.</p>';
 }
 window.cancelO=async id=>{if(!confirm("Cancel order #"+id+"?"))return;const r=await sb.rpc("cancel_order",{oid:id});if(r.error)return toast(r.error.message);toast("Order cancelled");await loadProducts();loadOrders()};
 window.printO=id=>{const o=[...S.myOrders,...S.orders].find(x=>x.id===id);if(!o)return;const w=window.open("","_blank");if(!w)return toast("Allow pop-ups to print");
@@ -257,7 +261,7 @@ async function loadAdmin(){
 window.tab=t=>{S.tab=t;admView()};
 function ordList(){
   const q=S.oq.toLowerCase();
-  return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
+  return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}<br>${o.lat!=null?`📍 <a style="color:var(--b)" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">GPS verified • open map (±${o.loc_acc||"?"} m)</a>`:"⚠ No GPS location"}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
 }
 function admView(){
   $("#admTabs").innerHTML=TABS.map(([k,l])=>`<button class="btn ${S.tab===k?"on":""}" onclick="tab('${k}')">${l}</button>`).join("");
@@ -266,7 +270,7 @@ function admView(){
     const rev=live.reduce((a,o)=>a+Number(o.total),0),days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d});
     const dv=days.map(d=>live.filter(o=>new Date(o.created_at).toDateString()===d.toDateString()).reduce((a,o)=>a+Number(o.total),0)),mx=Math.max(...dv,1);
     const sold={};live.forEach(o=>(o.items||[]).forEach(i=>sold[i.name]=(sold[i.name]||0)+i.qty));
-    h=`<div class="stats"><div class="card stat"><b>${O.length}</b><span class="mut">Orders</span></div><div class="card stat"><b>${m(rev)}</b><span class="mut">Revenue</span></div><div class="card stat"><b>${O.filter(o=>o.status==="pending").length}</b><span class="mut">Pending</span></div><div class="card stat"><b>${live.length?m(rev/live.length):m(0)}</b><span class="mut">Avg order</span></div></div>
+    h=quickCard()+`<div class="stats"><div class="card stat"><b>${O.length}</b><span class="mut">Orders</span></div><div class="card stat"><b>${m(rev)}</b><span class="mut">Revenue</span></div><div class="card stat"><b>${O.filter(o=>o.status==="pending").length}</b><span class="mut">Pending</span></div><div class="card stat"><b>${live.length?m(rev/live.length):m(0)}</b><span class="mut">Avg order</span></div></div>
     <div class="card"><b>Last 7 days</b><div class="bars" style="margin-top:10px">${dv.map(v=>`<div style="height:${v/mx*100}%" title="${m(v)}"></div>`).join("")}</div><div class="row sp mut">${days.map(d=>`<span>${d.getDate()}</span>`).join("")}</div></div>
     <div class="card"><b>🏆 Top sellers</b>${Object.entries(sold).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>`<div class="ln"><span>${esc(n)}</span><span class="tag">${q} sold</span></div>`).join("")||'<p class="mut">No sales yet.</p>'}</div>
     <div class="card"><b>⚠ Low stock (≤5)</b>${S.products.filter(p=>p.stock<=5).map(p=>`<div class="ln"><span>${esc(p.name)}</span><span class="tag bad">${p.stock}</span></div>`).join("")||'<p class="mut">All good ✅</p>'}</div>`;
@@ -289,6 +293,12 @@ function admView(){
     <label>Member discount % (for logged-in customers)</label><input id="smp" type="number" value="${s.member_pct||0}">
     <div class="row"><div style="flex:1"><label>Shipping fee</label><input id="sf" type="number" step="0.01" value="${s.ship_fee||0}"></div><div style="flex:1"><label>Free shipping over (0 = off)</label><input id="sfo" type="number" step="0.01" value="${s.free_over||0}"></div></div>
     <label>Payment instructions (shown for transfers)</label><textarea id="spi" rows="3" placeholder="GCash 09xx… / Bank acct…">${esc(s.pay_info)}</textarea>
+    <h4 style="margin-top:8px">💳 Payment & checkout options</h4>
+    <label><input id="scod" type="checkbox" style="width:auto" ${s.cod_on!==false?"checked":""}> 💵 Cash on delivery available</label>
+    <label><input id="str" type="checkbox" style="width:auto" ${s.transfer_on!==false?"checked":""}> 📲 Bank / e-wallet transfer available</label>
+    <label>Message shown when COD is unavailable</label><input id="spm" value="${esc(s.pay_msg)}" placeholder="COD is unavailable in your area. Please pay by transfer.">
+    <label>Minimum order amount (0 = none)</label><input id="smo" type="number" value="${s.min_order||0}">
+    <label><input id="snl" type="checkbox" style="width:auto" ${s.need_loc?"checked":""}> 📍 Require location verification at checkout</label>
     <h4 style="margin-top:8px">⏰ Flash sale countdown</h4><label>Sale text</label><input id="sst" value="${esc(s.sale_text)}"><label>Ends at (blank = off)</label><input id="sse" type="datetime-local" value="${s.sale_end?tl(s.sale_end):""}">
     <button class="btn pri" onclick="saveS()">Save settings</button></div>
     <div class="card"><h4>📣 Website announcement popup</h4><label><input id="pon" type="checkbox" style="width:auto" ${s.pop_on?"checked":""}> Show popup to visitors</label><label>Title</label><input id="pti" value="${esc(s.pop_title)}"><label>Message</label><textarea id="pbo" rows="3">${esc(s.pop_body)}</textarea><label>Button link (optional, https://…)</label><input id="pli" value="${esc(s.pop_link)}"><div class="row"><button class="btn pri" onclick="savePop()">Publish</button><button class="btn" onclick="showPop()">Preview saved</button></div><p class="mut">Publishing shows the popup once to every visitor again.</p></div>`;
@@ -339,7 +349,7 @@ window.delP=async id=>{if(confirm("Delete product?"))done(await sb.from("product
 window.addC=async()=>{const c=$("#cc1").value.trim().toUpperCase(),p=+$("#cc2").value;if(!c||!(p>0&&p<=100))return toast("Code and 1–100%");done(await sb.from("coupons").insert({code:c,percent:p}),"Coupon added")};
 window.togC=async(c,v)=>done(await sb.from("coupons").update({active:v}).eq("code",c));
 window.delC=async c=>done(await sb.from("coupons").delete().eq("code",c));
-window.saveS=async()=>{const r=await sb.from("shop_settings").update({name:$("#sn").value.trim()||"CLTX4 Shop",tagline:$("#sg").value.trim(),announcement:$("#sa").value.trim(),ship_fee:+$("#sf").value||0,free_over:+$("#sfo").value||0,pay_info:$("#spi").value.trim(),open:$("#sop").checked,member_pct:Math.min(100,Math.max(0,+$("#smp").value||0)),sale_text:$("#sst").value.trim(),sale_end:$("#sse").value?new Date($("#sse").value).toISOString():null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Saved")};
+window.saveS=async()=>{const r=await sb.from("shop_settings").update({name:$("#sn").value.trim()||"CLTX4 Shop",tagline:$("#sg").value.trim(),announcement:$("#sa").value.trim(),ship_fee:+$("#sf").value||0,free_over:+$("#sfo").value||0,pay_info:$("#spi").value.trim(),cod_on:$("#scod").checked,transfer_on:$("#str").checked,pay_msg:$("#spm").value.trim(),min_order:+$("#smo").value||0,need_loc:$("#snl").checked,open:$("#sop").checked,member_pct:Math.min(100,Math.max(0,+$("#smp").value||0)),sale_text:$("#sst").value.trim(),sale_end:$("#sse").value?new Date($("#sse").value).toISOString():null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Saved")};
 window.savePop=async()=>{const r=await sb.from("shop_settings").update({pop_on:$("#pon").checked,pop_title:$("#pti").value.trim(),pop_body:$("#pbo").value.trim(),pop_link:$("#pli").value.trim(),pop_ver:(S.set.pop_ver||0)+1}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Popup published 📣")};
 window.csv=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const rows=[["id","date","name","email","phone","address","items","shipping","total","coupon","payment","ref","status"],...S.orders.map(o=>[o.id,o.created_at,o.customer_name,o.email,o.phone,o.address,(o.items||[]).map(i=>i.name+"x"+i.qty).join("; "),o.ship,o.total,o.coupon,o.payment,o.pay_ref,o.status])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()};
@@ -365,6 +375,36 @@ setInterval(async()=>{
   if(S.admin){const r=await sb.from("orders").select("id",{count:"exact",head:true});if(r.count!=null){if(lastN!==null&&r.count>lastN){toast("🔔 New order received!");try{navigator.vibrate(200)}catch(e){}if(S.view==="admin")loadAdmin()}lastN=r.count}}
   else{const r=await sb.from("orders").select("id,status").eq("user_id",S.user.id);(r.data||[]).forEach(o=>{if(lastSt[o.id]&&lastSt[o.id]!==o.status)toast(`📦 Order #${o.id} is now ${o.status}`);lastSt[o.id]=o.status})}
 },30000);
+
+
+/* ---------- payment options, location, reorder, install ---------- */
+S.loc=null;
+function payOpts(){
+  const c=S.set.cod_on!==false,t=S.set.transfer_on!==false;
+  if(!c&&!t)return '<div class="banner" style="border-color:#ff4d6d">No payment method is available right now.</div><select id="pay" class="hide"></select>';
+  return (!c?`<div class="banner" style="border-color:#ff4d6d">💵 ${esc(S.set.pay_msg||"Cash on delivery is unavailable right now.")}</div>`:"")+`<select id="pay" onchange="$('#payBox').classList.toggle('hide',this.value==='cod')">${c?'<option value="cod">💵 Cash on delivery / pickup</option>':""}${t?'<option value="transfer">📲 Bank / e-wallet transfer</option>':""}</select>`;
+}
+function locTxt(){return S.loc?`✅ Location captured (±${S.loc.acc} m)${S.loc.acc>500?" – weak signal, try outdoors":""}`:""}
+window.getLoc=()=>{
+  if(!navigator.geolocation)return toast("Location is not supported on this device");
+  $("#locSt").textContent="Getting your location…";
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const la=pos.coords.latitude,lo=pos.coords.longitude;
+    S.loc={lat:la,lng:lo,acc:Math.round(pos.coords.accuracy)};
+    let addr="";
+    try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${la}&lon=${lo}`);const j=await r.json();addr=j.display_name||""}catch(e){}
+    if(addr)$("#ca").value=addr;
+    $("#locSt").textContent=locTxt()+(addr?"":" – address lookup failed, please type it");
+  },e=>{$("#locSt").textContent="❌ "+(e.code===1?"Permission denied. Allow location for this site in your browser settings, then try again.":"Could not get your location. Try again outdoors.")},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+window.reorder=id=>{const o=S.myOrders.find(x=>x.id===id);if(!o)return;let n=0;(o.items||[]).forEach(i=>{const p=S.products.find(x=>x.id===i.id&&x.active&&x.stock>0);if(p){S.cart[p.id]=Math.min(p.stock,(S.cart[p.id]||0)+i.qty);n++}});updCart();toast(n?`Added ${n} item(s) to your cart`:"Those items are unavailable now");if(n){renderCart();ov("#ovCart",1)}};
+function quickCard(){const s=S.set,b=(k,l)=>{const on=s[k]!==false;return `<button class="btn ${on?"on":""}" onclick="qsw('${k}')">${on?"🟢":"🔴"} ${l}: ${on?"ON":"OFF"}</button>`};return `<div class="card"><h4>⚡ Quick switches</h4><div class="row">${b("open","Store")}${b("cod_on","COD")}${b("transfer_on","Transfer")}</div></div>`}
+window.qsw=async k=>{const on=S.set[k]!==false;const r=await sb.from("shop_settings").update({[k]:!on}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();admView();toast("Updated")};
+let dp=null;
+document.querySelector("nav").insertAdjacentHTML("afterbegin",'<button class="btn hide" id="nInst" onclick="instApp()">📲 Install app</button>');
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("#nInst").classList.remove("hide")});
+window.instApp=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$("#nInst").classList.add("hide")};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
