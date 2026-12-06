@@ -127,7 +127,7 @@ label{font-size:.78rem;color:var(--mut)}
 <div class="ov" id="ovAuth"><div class="sheet">
   <div class="row sp"><h3 id="aT">Login</h3><button class="btn sm" onclick="ov('#ovAuth',0)">✕</button></div>
   <label>Email</label><input id="ae" type="email"><label>Password (min 6)</label><input id="ap" type="password">
-  <p id="aerr" style="color:var(--bad);font-size:.85rem;margin-bottom:8px"></p>
+  <p style="text-align:right;margin:-4px 0 6px"><a href="#" style="color:var(--b);font-size:.85rem" onclick="forgotPw();return false">Forgot password?</a></p><p id="aerr" style="color:var(--bad);font-size:.85rem;margin-bottom:8px"></p>
   <button class="btn pri" style="width:100%" onclick="doAuth()" id="aGo">Login</button>
   <p class="mut" style="margin-top:10px;text-align:center;cursor:pointer" onclick="swAuth()" id="aSw">No account? Sign up</p>
   <p class="mut" style="margin-top:6px;text-align:center">🔒 Passwords are securely hashed by Supabase (bcrypt). By continuing you agree to our <a href="terms.html" target="_blank" style="color:var(--b)">Terms</a> and <a href="privacy.html" target="_blank" style="color:var(--b)">Privacy Policy</a>.</p>
@@ -150,6 +150,11 @@ label{font-size:.78rem;color:var(--mut)}
   <div class="row" style="margin-bottom:8px"><label><input id="pr_pr" type="checkbox" style="width:auto" checked onchange="prView()"> Show prices</label><label><input id="pr_nt" type="checkbox" style="width:auto" checked onchange="prView()"> Show customer note</label></div>
   <iframe id="prF" style="width:100%;height:360px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>
   <button class="btn pri" style="width:100%;margin-top:10px" onclick="prNow()">🖨 Print / Save as PDF</button>
+</div></div>
+<div class="ov" id="ovPw"><div class="sheet">
+  <div class="row sp"><h3>🔑 Set a new password</h3><button class="btn sm" onclick="ov('#ovPw',0)">✕</button></div>
+  <label>New password (min 6)</label><input id="np1" type="password"><label>Repeat new password</label><input id="np2" type="password">
+  <button class="btn pri" style="width:100%" onclick="setPw()">Save password</button>
 </div></div>
 <div id="toast"></div>
 
@@ -258,7 +263,7 @@ window.authBtn=async()=>{if(S.user){await sb.auth.signOut();toast("Logged out")}
 window.swAuth=()=>{S.signup=!S.signup;$("#aT").textContent=$("#aGo").textContent=S.signup?"Sign up":"Login";$("#aSw").textContent=S.signup?"Have an account? Login":"No account? Sign up";$("#aerr").textContent=""};
 window.doAuth=async()=>{
   const email=$("#ae").value.trim(),password=$("#ap").value;
-  const r=S.signup?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+  const r=S.signup?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
   if(r.error)return $("#aerr").textContent=r.error.message;
   if(S.signup&&!r.data.session){$("#aerr").textContent="✅ Check your email to confirm, then login.";return}
   $("#ap").value="";ov("#ovAuth",0);toast("Welcome!");
@@ -270,7 +275,7 @@ async function setUser(u){
   if(!u&&(S.view==="orders"||S.view==="admin"))go("shop");
   await loadProducts();if(S.view==="cart")renderCart();
 }
-sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>setUser(s?.user||null),0)});
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==="PASSWORD_RECOVERY")setTimeout(()=>ov("#ovPw",1),300);setTimeout(()=>setUser(s?.user||null),0)});
 
 /* ---------- views ---------- */
 window.go=async v=>{S.view=v;if(window.c4track&&v!=="admin")c4track("#"+v);["shop","orders","seller","admin"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
@@ -483,8 +488,8 @@ function sellerForm(me){const v=(k)=>esc(me?me[k]:"");return `<div class="card">
   <label>Shop / store name</label><input id="sn_shop" value="${v("shop_name")}">
   <label>Full legal name (as on your ID)</label><input id="sn_name" value="${v("full_name")}">
   <label>Birthdate</label><input id="sn_bd" type="date" value="${v("birthdate")}">
-  <label>Mobile number</label><input id="sn_phone" type="tel" value="${v("phone")}">
-  <label>Complete address</label><textarea id="sn_addr" rows="2">${v("address")}</textarea>
+  <label>Mobile number</label><input id="sn_phone" type="tel" value="${v("phone")}" placeholder="09XX XXX XXXX">${otpUI(me)}
+  <label>Complete address</label><textarea id="sn_addr" rows="2">${v("address")}</textarea><div class="row"><button class="btn sm" type="button" onclick="getSLoc()">📍 Use my current location (required)</button></div><p id="sn_loc" class="mut" style="margin-bottom:8px">${sLocTxt(me)}</p>
   <label>ID type</label><select id="sn_idt">${ID_TYPES.map(t=>`<option ${me&&me.id_type===t?"selected":""}>${t}</option>`).join("")}</select>
   <label>ID number</label><input id="sn_idn" value="${v("id_number")}">
   <label>📷 ID photo – front ${me&&me.id_front?"(already uploaded)":"(required)"}</label><input id="sn_f" type="file" accept="image/*">
@@ -497,18 +502,20 @@ function sellerForm(me){const v=(k)=>esc(me?me[k]:"");return `<div class="card">
 async function upId(id,old,tag){const f=$("#"+id).files[0];if(!f)return old||null;const b=await shrink(f),path=S.user.id+"/"+tag+"-"+Date.now()+".jpg",r=await sb.storage.from("seller-ids").upload(path,b,{contentType:"image/jpeg"});if(r.error)throw r.error;return path}
 window.applySeller=async()=>{
   const g=i=>$("#"+i).value.trim(),me=S.me,btn=$("#sn_go");
-  const o={shop_name:g("sn_shop"),full_name:g("sn_name"),birthdate:g("sn_bd")||null,phone:g("sn_phone"),address:g("sn_addr"),id_type:$("#sn_idt").value,id_number:g("sn_idn"),payout:g("sn_pay"),sell_cat:g("sn_cat")};
+  const o={shop_name:g("sn_shop"),full_name:g("sn_name"),birthdate:g("sn_bd")||null,phone:normPhone(g("sn_phone")),address:g("sn_addr"),id_type:$("#sn_idt").value,id_number:g("sn_idn"),payout:g("sn_pay"),sell_cat:g("sn_cat")};
   if(!o.shop_name||!o.full_name||!o.birthdate||!o.phone||!o.address||!o.id_number||!o.payout)return toast("Please fill in all required fields");
   if((Date.now()-new Date(o.birthdate))/31557600000<18)return toast("You must be 18 or older to sell");
   if(o.phone.replace(/\D/g,"").length<10)return toast("Enter a valid mobile number");
   if(!(me&&me.id_front)&&!$("#sn_f").files[0])return toast("Upload the front of your ID");
   if(!(me&&me.selfie)&&!$("#sn_s").files[0])return toast("Upload a selfie holding your ID");
+  if(!S.sloc&&!(me&&me.lat!=null))return toast("Tap 📍 Use my current location first");
+  if(S.set.require_phone_otp){const{data}=await sb.auth.getUser(),u=data&&data.user;if(!(u&&u.phone_confirmed_at&&normPhone(u.phone)===normPhone(g("sn_phone"))))return toast("Verify your phone number with the SMS code first")}
   if(!$("#sn_ok").checked)return toast("Please tick the confirmation box");
   btn.disabled=true;btn.textContent="Uploading…";
   try{
     o.id_front=await upId("sn_f",me&&me.id_front,"front");o.id_back=await upId("sn_b",me&&me.id_back,"back");o.selfie=await upId("sn_s",me&&me.selfie,"selfie");
-    const r=await sb.from("sellers").upsert({...o,user_id:S.user.id,email:S.user.email,agreed:true},{onConflict:"user_id"});
-    if(r.error)throw r.error;toast("Application sent ✅");await loadSeller();
+    const r=await sb.from("sellers").upsert({...o,user_id:S.user.id,email:S.user.email,agreed:true,lat:S.sloc?S.sloc.lat:me.lat,lng:S.sloc?S.sloc.lng:me.lng,loc_acc:S.sloc?S.sloc.acc:me.loc_acc},{onConflict:"user_id"});
+    if(r.error)throw r.error;S.sloc=null;S.phoneOk=false;toast("Application sent ✅");await loadSeller();
   }catch(e){toast(e.code==="23505"?"This ID is already registered to another account":e.message)}
   btn.disabled=false;btn.textContent="Submit application";
 };
@@ -547,9 +554,9 @@ window.spDel=async id=>{if(!confirm("Delete this product?"))return;const r=await
 function sellAdmin(){
   const L=(S.sellers||[]).filter(x=>S.sfilt==="all"||x.status===S.sfilt);
   const cnt=k=>(S.sellers||[]).filter(x=>x.status===k).length;
-  return `<div class="row" style="margin-bottom:8px">${["pending","approved","rejected","suspended","all"].map(k=>`<button class="btn sm ${S.sfilt===k?"on":""}" onclick="S.sfilt='${k}';admView()">${k}${k!=="all"?" ("+cnt(k)+")":""}</button>`).join("")}</div>`+
+  return `<div class="card"><label><input type="checkbox" style="width:auto" ${S.set.require_phone_otp?"checked":""} onchange="saveRpo(this.checked)"> 📱 Require an SMS code to verify seller phone numbers <span class="mut">(turn ON only after you set up an SMS provider in Supabase)</span></label></div>`+`<div class="row" style="margin-bottom:8px">${["pending","approved","rejected","suspended","all"].map(k=>`<button class="btn sm ${S.sfilt===k?"on":""}" onclick="S.sfilt='${k}';admView()">${k}${k!=="all"?" ("+cnt(k)+")":""}</button>`).join("")}</div>`+
   (L.map(x=>`<div class="card"><div class="row sp"><b>🏪 ${esc(x.shop_name)}</b><span class="badge s-${x.status==="approved"?"delivered":x.status==="pending"?"pending":"cancelled"}">${x.status}</span></div>
-  <div class="mut">👤 ${esc(x.full_name)} • 🎂 ${esc(x.birthdate||"")}<br>📞 ${esc(x.phone)} • ✉ ${esc(x.email||"")}<br>📍 ${esc(x.address)}<br>🪪 ${esc(x.id_type)}: <b>${esc(x.id_number)}</b><br>💳 ${esc(x.payout||"")}<br>🛍 ${esc(x.sell_cat||"")} • applied ${new Date(x.created_at).toLocaleDateString()}${x.note?`<br>📝 ${esc(x.note)}`:""}</div>
+  <div class="mut">👤 ${esc(x.full_name)} • 🎂 ${esc(x.birthdate||"")}<br>📞 ${esc(x.phone)} ${x.phone_verified?`<span class="vf">📱 SMS verified</span>`:`<span class="mut">(not SMS verified)</span>`} • ✉ ${esc(x.email||"")}<br>${x.lat!=null?`🛰 <a style="color:var(--b)" href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener">GPS location (±${x.loc_acc||"?"} m)</a>`:"⚠ no GPS location"}<br>📍 ${esc(x.address)}<br>🪪 ${esc(x.id_type)}: <b>${esc(x.id_number)}</b><br>💳 ${esc(x.payout||"")}<br>🛍 ${esc(x.sell_cat||"")} • applied ${new Date(x.created_at).toLocaleDateString()}${x.note?`<br>📝 ${esc(x.note)}`:""}</div>
   <div class="row" style="margin-top:8px"><button class="btn sm" onclick="viewIds('${x.user_id}')">🪪 View ID photos</button>${x.status!=="approved"?`<button class="btn sm pri" onclick="selAct('${x.user_id}','approved')">✅ Approve</button>`:""}${x.status==="pending"?`<button class="btn sm del" onclick="selAct('${x.user_id}','rejected')">❌ Reject</button>`:""}${x.status==="approved"?`<button class="btn sm del" onclick="selAct('${x.user_id}','suspended')">⛔ Suspend</button>`:""}</div></div>`).join("")||'<p class="mut">No sellers here.</p>');
 }
 window.viewIds=async uid=>{const x=S.sellers.find(y=>y.user_id===uid),urls=[];for(const pth of [x.id_front,x.id_back,x.selfie].filter(Boolean)){const r=await sb.storage.from("seller-ids").createSignedUrl(pth,300);if(r.data)urls.push(r.data.signedUrl)}if(!urls.length)return toast("No ID photos found");toast("Order: ID front → ID back → selfie");openLb(urls,0)};
@@ -695,6 +702,52 @@ function visView(){
   <div class="card"><b>Top pages</b>${bars(v.pages)}</div><div class="card"><b>Where visitors come from</b>${bars(v.refs)}</div><div class="card"><b>Devices</b>${bars(v.devs,k=>({mobile:"📱 Mobile",desktop:"💻 Desktop",tablet:"📲 Tablet"}[k]||k))}</div>
   <p class="mut">Only visitors who tapped "Accept all" are counted. No IP addresses are stored.</p>`;
 }
+
+/* ================= forgot password, phone SMS code, seller location ================= */
+window.forgotPw=async()=>{
+  const email=$("#ae").value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(email)){$("#aerr").textContent="Type your email above first, then tap Forgot password.";return}
+  const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(r.error){$("#aerr").textContent=r.error.message;return}
+  $("#aerr").textContent="";toast("✅ If that email has an account, a reset link was sent. Check inbox and spam.");
+};
+window.setPw=async()=>{
+  const a=$("#np1").value,b=$("#np2").value;
+  if(a.length<6)return toast("Password must be at least 6 characters");
+  if(a!==b)return toast("Passwords do not match");
+  const r=await sb.auth.updateUser({password:a});if(r.error)return toast(r.error.message);
+  ov("#ovPw",0);$("#np1").value=$("#np2").value="";try{history.replaceState(null,"",location.pathname)}catch(e){}toast("Password updated ✅ You are logged in");
+};
+function normPhone(v){let d=String(v||"").replace(/[^\d+]/g,"");if(d.startsWith("+"))return d;d=d.replace(/\D/g,"");if(d.startsWith("0"))return "+63"+d.slice(1);if(d.startsWith("63"))return "+"+d;if(d.length===10&&d.startsWith("9"))return "+63"+d;return "+"+d}
+S.sloc=null;S.phoneOk=false;
+function otpUI(me){
+  if(!S.set.require_phone_otp)return"";
+  const ok=S.phoneOk||(S.user&&S.user.phone_confirmed_at&&me&&normPhone(S.user.phone)===normPhone(me.phone));
+  return `<div class="row"><button class="btn sm" type="button" onclick="sendOtp()">📩 Send SMS code</button><span id="otpSt" class="mut">${ok?"✅ Phone verified":"Not verified yet"}</span></div><div class="row"><input id="sn_otp" placeholder="Enter the code" inputmode="numeric" maxlength="8" style="flex:1"><button class="btn sm" type="button" onclick="verifyOtp()">Verify</button></div>`;
+}
+window.sendOtp=async()=>{
+  const ph=normPhone($("#sn_phone").value);if(!/^\+\d{10,15}$/.test(ph))return toast("Enter a valid mobile number first");
+  const r=await sb.auth.updateUser({phone:ph});
+  if(r.error)return toast(/provider|sms|twilio|unsupported|configured/i.test(r.error.message)?"SMS is not set up yet. Please contact the shop.":r.error.message);
+  toast("📩 Code sent to "+ph);
+};
+window.verifyOtp=async()=>{
+  const ph=normPhone($("#sn_phone").value),t=$("#sn_otp").value.trim();if(t.length<4)return toast("Enter the code from the SMS");
+  const r=await sb.auth.verifyOtp({phone:ph,token:t,type:"phone_change"});if(r.error)return toast(r.error.message);
+  S.phoneOk=true;$("#otpSt").textContent="✅ Phone verified";toast("Phone verified ✅");
+};
+function sLocTxt(me){return S.sloc?`✅ Location captured (±${S.sloc.acc} m)`:(me&&me.lat!=null?"✅ Location saved earlier (tap the button to update)":"")}
+window.getSLoc=()=>{
+  if(!navigator.geolocation)return toast("Location is not supported on this device");
+  $("#sn_loc").textContent="Getting your location…";
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const la=pos.coords.latitude,lo=pos.coords.longitude;S.sloc={lat:la,lng:lo,acc:Math.round(pos.coords.accuracy)};
+    let addr="";try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${la}&lon=${lo}`);const j=await r.json();addr=j.display_name||""}catch(e){}
+    if(addr&&!$("#sn_addr").value.trim())$("#sn_addr").value=addr;
+    $("#sn_loc").innerHTML=sLocTxt(S.me)+(addr?`<br>📍 ${esc(addr)}`:"");
+  },e=>{$("#sn_loc").textContent="❌ "+(e.code===1?"Permission denied. Allow location for this site, then try again.":"Could not get your location. Try again outdoors.")},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+window.saveRpo=async v=>{const r=await sb.from("shop_settings").update({require_phone_otp:v}).eq("id",1);if(r.error)return toast(/column/i.test(r.error.message)?"Run shop-upgrade7.sql in Supabase first":r.error.message);await loadSettings();toast(v?"SMS verification ON":"SMS verification OFF")};
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
 </script>
