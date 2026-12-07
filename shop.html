@@ -112,7 +112,7 @@ label{font-size:.78rem;color:var(--mut)}
   <div id="heroBan"></div><div id="ann"></div>
   <div class="row"><input id="q" placeholder="🔍 Search products…" style="flex:1;min-width:150px"><select id="sort" style="width:auto"><option value="custom">Recommended</option><option value="new">Newest</option><option value="lo">Price ↑</option><option value="hi">Price ↓</option><option value="az">A–Z</option><option value="top">Top rated</option><option value="hot">Featured</option></select><button class="btn" id="bWish" onclick="S.onlyW=!S.onlyW;renderShop()">♥ Wishlist</button></div>
   <div class="row" id="chips" style="margin:6px 0"></div>
-  <div class="grid" id="grid"></div>
+  <div id="rows"></div><div class="grid" id="grid"></div>
 </main>
 
 <main id="v-orders" class="hide"><div class="hero" style="padding:16px 0"><h1 style="font-size:2rem">My Orders</h1></div><div id="ordList"></div></main>
@@ -176,7 +176,8 @@ const ov=(id,on)=>$(id).classList.toggle("on",!!on);
 /* ---------- data ---------- */
 async function loadProducts(){
   const [r,v]=await Promise.all([sb.from("products").select("*").order("id",{ascending:false}),sb.from("reviews").select("*").order("id",{ascending:false})]);
-  if(r.error){S.err=r.error.message;toast(r.error.message)}else S.err="";S.products=r.data||[];S.rev=v.data||[];try{const sn=await sb.rpc("seller_names");S.sn={};(sn.data||[]).forEach(x=>S.sn[x.user_id]=x.shop_name)}catch(e){}
+  if(r.error){S.err=r.error.message;toast(r.error.message)}else S.err="";S.products=r.data||[];S.rev=v.data||[];try{const bs=await sb.rpc("best_sellers",{n:8});S.best=bs.data||[]}catch(e){}
+  try{const sn=await sb.rpc("seller_names");S.sn={};(sn.data||[]).forEach(x=>S.sn[x.user_id]=x.shop_name)}catch(e){}
   for(const id of Object.keys(S.cart))if(!S.products.find(p=>p.id==id))delete S.cart[id];
   renderShop();updCart();
 }
@@ -190,13 +191,13 @@ const mask=e=>(e||"user").split("@")[0].slice(0,3)+"***";
 function renderShop(){
   if(!window._pv)applyBrand(S.set);
   const s=S.set;$("#ttl").textContent=s.name;$("#sub").textContent=s.tagline||"";$("#brandN").textContent=(s.name||"CLTX4").split(" ")[0].toUpperCase();document.title=s.name;
-  $("#ann").innerHTML=(s.open===false?'<div class="banner" style="border-color:#ff4d6d">🔒 Store is closed right now. Orders are paused.</div>':"")+(s.sale_end&&new Date(s.sale_end)>new Date()?`<div class="banner">⏰ <b>${esc(s.sale_text||"Flash sale")}</b> — ends in <span id="cd"></span></div>`:"")+(s.member_pct>0?`<div class="banner">⭐ Members get ${s.member_pct}% off — create a free account!</div>`:"")+(s.announcement?`<div class="banner">📢 ${esc(s.announcement)}</div>`:"")+(s.free_over>0?`<div class="banner">🚚 Free shipping on orders over ${m(s.free_over)}</div>`:"");
+  $("#ann").innerHTML=hoursBanner(s)+(s.open===false?'<div class="banner" style="border-color:#ff4d6d">🔒 Store is closed right now. Orders are paused.</div>':"")+(s.sale_end&&new Date(s.sale_end)>new Date()?`<div class="banner">⏰ <b>${esc(s.sale_text||"Flash sale")}</b> — ends in <span id="cd"></span></div>`:"")+(s.member_pct>0?`<div class="banner">⭐ Members get ${s.member_pct}% off — create a free account!</div>`:"")+(s.announcement?`<div class="banner">📢 ${esc(s.announcement)}</div>`:"")+(s.free_over>0?`<div class="banner">🚚 Free shipping on orders over ${m(s.free_over)}</div>`:"");
   const cats=["All",...new Set(S.products.map(p=>p.category||"General"))];
   $("#chips").innerHTML=cats.map(c=>`<button class="chip ${c===S.cat?"on":""}" onclick="S.cat=this.dataset.c;renderShop()" data-c="${esc(c)}">${esc(c)}</button>`).join("");
-  $("#bWish").classList.toggle("on",S.onlyW);
-  let l=S.products.filter(p=>p.active&&(S.cat==="All"||(p.category||"General")===S.cat)&&(p.name+" "+(p.description||"")).toLowerCase().includes(S.q)&&(!S.onlyW||S.wish.includes(p.id)));
+  $("#bWish").classList.toggle("on",S.onlyW);$("#rows").innerHTML=rowsHTML();
+  let l=S.products.filter(p=>p.active&&(!S.sellerF||p.seller_id===S.sellerF)&&(S.cat==="All"||(p.category||"General")===S.cat)&&(p.name+" "+(p.description||"")).toLowerCase().includes(S.q)&&(!S.onlyW||S.wish.includes(p.id)));
   const so={lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,az:(a,b)=>a.name.localeCompare(b.name),custom:ordFn,new:(a,b)=>b.id-a.id,top:(a,b)=>rv(b.id).avg-rv(a.id).avg,hot:(a,b)=>(b.featured?1:0)-(a.featured?1:0)||b.id-a.id}[S.sort];l.sort(so);
-  $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${imgs(p)[0]?`<img src="${esc(imgs(p)[0])}" loading="lazy" alt="">${imgs(p).length>1?`<span class="sale" style="top:auto;bottom:6px;left:auto;right:6px;background:#000a">🖼 ${imgs(p).length}</span>`:""}`:"🛒"}</div><b>${p.featured?"🔥 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${sellerTag(p)}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||(S.err?`<div class="banner" style="border-color:#ff4d6d">⚠ Database error: ${esc(S.err)}</div>`:'<p class="mut">No products found.</p>');
+  $("#grid").innerHTML=l.map((p,i)=>{const out=p.stock<=0,R=rv(p.id),sale=p.old_price>p.price;return `<div class="card pc" style="animation-delay:${i*.05}s"><button class="heart ${S.wish.includes(p.id)?"on":""}" onclick="wish(${p.id})">♥</button>${sale?`<span class="sale">-${Math.round((1-p.price/p.old_price)*100)}%</span>`:""}<div class="img" onclick="showP(${p.id})">${imgs(p)[0]?`<img src="${esc(imgs(p)[0])}" loading="lazy" alt="">${imgs(p).length>1?`<span class="sale" style="top:auto;bottom:6px;left:auto;right:6px;background:#000a">🖼 ${imgs(p).length}</span>`:""}`:"🛒"}</div><b>${p.featured?"🔥 ":""}${isNew(p)?"🆕 ":""}${esc(p.name)}</b><div class="mut">${esc(p.category||"")}${sellerTag(p)}${R.n?` • <span class="star">★ ${R.avg.toFixed(1)}</span> (${R.n})`:""}</div><div class="row sp"><span><b class="price">${m(p.price)}</b>${sale?`<span class="old">${m(p.old_price)}</span>`:""}</span>${out?'<span class="tag bad">Sold out</span>':p.stock<=5?`<span class="tag">${p.stock} left</span>`:""}</div><button class="btn pri" ${out?"disabled":""} onclick="add(${p.id})">Add to cart</button></div>`}).join("")||(S.err?`<div class="banner" style="border-color:#ff4d6d">⚠ Database error: ${esc(S.err)}</div>`:'<p class="mut">No products found.</p>');
 }
 $("#q").oninput=e=>{S.q=e.target.value.toLowerCase();renderShop()};
 $("#sort").onchange=e=>{S.sort=e.target.value;renderShop()};
@@ -250,7 +251,7 @@ window.order=async()=>{
 window.track=async()=>{
   const id=+$("#tid").value,ph=$("#tph").value.trim();if(!id||ph.replace(/\D/g,"").length<6)return toast("Enter order number and phone");
   const r=await sb.rpc("track_order",{oid:id,ph});if(r.error)return toast(r.error.message);const o=r.data,fl=["pending","confirmed","shipped","delivered"];
-  $("#tres").innerHTML=!o?'<p class="mut">No order found. Check the number and phone.</p>':`<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="row" style="margin:8px 0">${o.status==="cancelled"?'<span class="tl">cancelled</span>':fl.map((x,i)=>`<span class="tl ${i<=fl.indexOf(o.status)?"on":""}">${x}</span>`).join("")}</div>${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}<div class="ln"><b>Total</b><b class="price">${m(o.total)}</b></div></div>`;
+  $("#tres").innerHTML=!o?'<p class="mut">No order found. Check the number and phone.</p>':`<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="row" style="margin:8px 0">${o.status==="cancelled"?'<span class="tl">cancelled</span>':fl.map((x,i)=>`<span class="tl ${i<=fl.indexOf(o.status)?"on":""}">${x}</span>`).join("")}</div>${o.tracking?`<div class="mut">🚚 ${esc(o.courier||"Courier")}: <b>${esc(o.tracking)}</b></div>`:""}${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}<div class="ln"><b>Total</b><b class="price">${m(o.total)}</b></div></div>`;
 };
 let popShown=false;
 function maybePop(){const x=S.set;if(popShown||!x.pop_on||!(x.pop_title||x.pop_body)||ld("c4pop",-1)===x.pop_ver)return;popShown=true;showPop()}
@@ -284,7 +285,7 @@ async function loadOrders(){
   const r=await sb.from("orders").select("*").eq("user_id",S.user.id).order("id",{ascending:false});S.myOrders=r.data||[];
   const flow=["pending","confirmed","shipped","delivered"];
   $("#ordList").innerHTML=S.myOrders.map(o=>{const ix=flow.indexOf(o.status);return `<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="mut">${new Date(o.created_at).toLocaleString()} • ${o.payment==="cod"?"💵 COD":"📲 Transfer "+esc(o.pay_ref||"")}</div>
-  <div class="row" style="margin:8px 0">${o.status==="cancelled"?'<span class="tl">cancelled</span>':flow.map((s,i)=>`<span class="tl ${i<=ix?"on":""}">${s}</span>`).join("")}</div>
+  <div class="row" style="margin:8px 0">${o.status==="cancelled"?'<span class="tl">cancelled</span>':flow.map((s,i)=>`<span class="tl ${i<=ix?"on":""}">${s}</span>`).join("")}</div>${o.tracking?`<div class="mut" style="margin-bottom:6px">🚚 ${esc(o.courier||"Courier")}: <b>${esc(o.tracking)}</b></div>`:""}
   ${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}${Number(o.ship)?`<div class="ln"><span>Shipping</span><span>${m(o.ship)}</span></div>`:""}<div class="ln"><b>Total${o.coupon?` (${esc(o.coupon)})`:""}</b><b class="price">${m(o.total)}</b></div>
   <div class="row" style="margin-top:8px"><button class="btn sm" onclick="printO(${o.id})">🧾 Receipt</button><button class="btn sm" onclick="reorder(${o.id})">🔁 Reorder</button>${o.status==="pending"?`<button class="btn sm del" onclick="cancelO(${o.id})">Cancel order</button>`:""}</div></div>`}).join("")||'<p class="mut" style="text-align:center">No orders yet.</p>';
 }
@@ -292,16 +293,16 @@ window.cancelO=async id=>{if(!confirm("Cancel order #"+id+"?"))return;const r=aw
 
 
 /* ---------- admin ---------- */
-const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["vis","📈 Visitors"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["look","🎨 Appearance"],["set","⚙ Settings"]];
+const TABS=[["dash","📊 Stats"],["orders","📦 Orders"],["prods","🛍 Products"],["cust","👥 Customers"],["rev","⭐ Reviews"],["pay","💰 Payouts"],["rep","📑 Reports"],["vis","📈 Visitors"],["sell","🏪 Sellers"],["cpn","🏷 Coupons"],["look","🎨 Appearance"],["set","⚙ Settings"]];
 async function loadAdmin(){
   if(!S.admin)return;
   const [o,c]=await Promise.all([sb.from("orders").select("*").order("id",{ascending:false}),sb.from("coupons").select("*")]);
   S.orders=o.data||[];S.coupons=c.data||[];const sl=await sb.from("sellers").select("*").order("created_at",{ascending:false});S.sellers=sl.data||[];const sa=await sb.from("seller_admin").select("*");S.sadm={};(sa.data||[]).forEach(z=>S.sadm[z.user_id]=z);admView();
 }
-window.tab=t=>{S.tab=t;admView();if(t==="vis")loadVis()};
+window.tab=t=>{S.tab=t;admView();if(t==="vis")loadVis();if(t==="pay")loadPay()};
 function ordList(){
   const q=S.oq.toLowerCase();
-  return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}<br>${o.lat!=null?`📍 <a style="color:var(--b)" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">GPS verified • open map (±${o.loc_acc||"?"} m)</a>`:"⚠ No GPS location"}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
+  return S.orders.filter(o=>(S.ofilt==="all"||o.status===S.ofilt)&&`${o.id} ${o.customer_name} ${o.email} ${o.phone}`.toLowerCase().includes(q)).map(o=>`<div class="card"><div class="row sp"><b>#${o.id} • ${esc(o.customer_name)} ${o.guest?'<span class="tag">Guest</span>':'<span class="tag">Member</span>'}</b><b class="price">${m(o.total)}</b></div><div class="mut">${esc(o.email)} • ${esc(o.phone)}<br>${esc(o.address)}${o.note?`<br>📝 ${esc(o.note)}`:""}<br>${new Date(o.created_at).toLocaleString()}${o.coupon?` • 🏷 ${esc(o.coupon)}`:""}<br>${o.payment==="cod"?"💵 COD":"📲 Transfer ref: <b>"+esc(o.pay_ref||"-")+"</b>"}${Number(o.ship)?` • 🚚 ${m(o.ship)}`:""}<br>${o.lat!=null?`📍 <a style="color:var(--b)" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">GPS verified • open map (±${o.loc_acc||"?"} m)</a>`:"⚠ No GPS location"}</div><div style="margin:6px 0">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div><div class="row" style="margin-bottom:6px"><input id="cr${o.id}" placeholder="Courier" value="${esc(o.courier||"")}" style="flex:1;margin:0"><input id="tk${o.id}" placeholder="Tracking no." value="${esc(o.tracking||"")}" style="flex:2;margin:0"><button class="btn sm" onclick="saveTrk(${o.id})">💾</button></div><div class="row"><select style="width:auto;margin:0" onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select><button class="btn sm" onclick="printO(${o.id})">🧾</button><button class="btn sm del" onclick="delO(${o.id})">Delete</button></div></div>`).join("")||'<p class="mut">No orders found.</p>';
 }
 function admView(){
   window._pv=0;if(S.set)applyBrand(S.set);
@@ -319,7 +320,7 @@ function admView(){
     h=`<div class="row"><input placeholder="🔍 Search id, name, email, phone" value="${esc(S.oq)}" oninput="S.oq=this.value;$('#olist').innerHTML=ordList()" style="flex:1;min-width:150px"><select style="width:auto" onchange="S.ofilt=this.value;$('#olist').innerHTML=ordList()"><option>all</option>${ST.map(s=>`<option ${s===S.ofilt?"selected":""}>${s}</option>`).join("")}</select><button class="btn" onclick="csv()">⬇ CSV</button></div><div id="olist">${ordList()}</div>`;
   }else if(S.tab==="prods"){
     h=`<div class="card"><h4 id="pfT">Add product</h4><input type="hidden" id="pid"><label>Name</label><input id="pn"><div class="row"><div style="flex:1"><label>Price</label><input id="pp" type="number" step="0.01"></div><div style="flex:1"><label>Old price (sale)</label><input id="po" type="number" step="0.01"></div><div style="flex:1"><label>Stock</label><input id="ps" type="number"></div></div><label>Category</label><input id="pc" placeholder="Boards"><label>Description</label><textarea id="pd" rows="2"></textarea>${galUI(1)}<label><input id="pfe" type="checkbox" style="width:auto"> 🔥 Featured</label><div class="row"><button class="btn pri" id="pSave" onclick="saveP()">Save</button><button class="btn" onclick="admView()">Cancel</button></div></div>`+
-    pendCard()+arrangeCard()+[...S.products].sort(ordFn).map((p,i)=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><span class="mut">#${i+1}</span><button class="btn sm" onclick="mv(${p.id},-1)">⬆</button><button class="btn sm" onclick="mv(${p.id},1)">⬇</button><button class="btn sm" onclick="mvEdge(${p.id},0)">⤒ Top</button><button class="btn sm" onclick="mvEdge(${p.id},1)">⤓ End</button><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("")+`<div class="card"><h4>⬇ Bulk import products</h4><p class="mut">Paste a JSON list, or one product per line: <b>name, price, category, stock, description, image_url</b></p><textarea id="imp" rows="6" placeholder="ESP32 DevKit, 299, Boards, 25, WiFi board, https://…/img.jpg"></textarea><button class="btn pri" onclick="importP()">Import</button></div>`;
+    pendCard()+bulkCard()+arrangeCard()+[...S.products].sort(ordFn).map((p,i)=>`<div class="card"><div class="row sp"><b>${p.featured?"🔥 ":""}${esc(p.name)}${p.active?"":" (hidden)"}</b><span>${m(p.price)} • stock ${p.stock}</span></div><div class="row" style="margin-top:6px"><span class="mut">#${i+1}</span><button class="btn sm" onclick="mv(${p.id},-1)">⬆</button><button class="btn sm" onclick="mv(${p.id},1)">⬇</button><button class="btn sm" onclick="mvEdge(${p.id},0)">⤒ Top</button><button class="btn sm" onclick="mvEdge(${p.id},1)">⤓ End</button><button class="btn sm" onclick="editP(${p.id})">Edit</button><button class="btn sm" onclick="dupP(${p.id})">Copy</button><button class="btn sm" onclick="togP(${p.id})">${p.active?"Hide":"Show"}</button><button class="btn sm del" onclick="delP(${p.id})">Delete</button></div></div>`).join("")+`<div class="card"><h4>⬇ Bulk import products</h4><p class="mut">Paste a JSON list, or one product per line: <b>name, price, category, stock, description, image_url</b></p><textarea id="imp" rows="6" placeholder="ESP32 DevKit, 299, Boards, 25, WiFi board, https://…/img.jpg"></textarea><button class="btn pri" onclick="importP()">Import</button></div>`;
   }else if(S.tab==="cust"){
     const mp={};O.forEach(o=>{const k=o.email||o.user_id;const c=mp[k]||(mp[k]={email:o.email,name:o.customer_name,phone:o.phone,n:0,spent:0,last:o.created_at});c.n++;if(o.status!=="cancelled")c.spent+=Number(o.total)});
     h=Object.values(mp).sort((a,b)=>b.spent-a.spent).map((c,i)=>`<div class="card"><div class="row sp"><b>${i<3?["🥇","🥈","🥉"][i]+" ":""}${esc(c.name)}</b><b class="price">${m(c.spent)}</b></div><div class="mut">${esc(c.email)} • ${esc(c.phone)}<br>${c.n} order(s) • last ${new Date(c.last).toLocaleDateString()}</div></div>`).join("")||'<p class="mut">No customers yet.</p>';
@@ -329,6 +330,10 @@ function admView(){
     h=sellAdmin();
   }else if(S.tab==="vis"){
     h=visView();
+  }else if(S.tab==="pay"){
+    h=payView();
+  }else if(S.tab==="rep"){
+    h=repView();
   }else if(S.tab==="look"){
     h=lookView();
   }else if(S.tab==="cpn"){
@@ -340,6 +345,10 @@ function admView(){
     <label>Member discount % (for logged-in customers)</label><input id="smp" type="number" value="${s.member_pct||0}">
     <div class="row"><div style="flex:1"><label>Shipping fee</label><input id="sf" type="number" step="0.01" value="${s.ship_fee||0}"></div><div style="flex:1"><label>Free shipping over (0 = off)</label><input id="sfo" type="number" step="0.01" value="${s.free_over||0}"></div></div>
     <label>Payment instructions (shown for transfers)</label><textarea id="spi" rows="3" placeholder="GCash 09xx… / Bank acct…">${esc(s.pay_info)}</textarea>
+    <h4 style="margin-top:8px">🏪 Marketplace & hours</h4>
+    <label>Default seller commission % (taken from each seller's sales)</label><input id="scm" type="number" min="0" max="100" value="${s.commission_pct==null?10:s.commission_pct}">
+    <label><input id="shr" type="checkbox" style="width:auto" ${s.hours_on?"checked":""}> ⏰ Accept orders only during store hours (Philippine time)</label>
+    <div class="row"><div style="flex:1"><label>Opens</label><input id="sot" type="time" value="${String(s.open_at||"08:00").slice(0,5)}"></div><div style="flex:1"><label>Closes</label><input id="sct" type="time" value="${String(s.close_at||"21:00").slice(0,5)}"></div></div>
     <h4 style="margin-top:8px">💳 Payment & checkout options</h4>
     <label><input id="scod" type="checkbox" style="width:auto" ${s.cod_on!==false?"checked":""}> 💵 Cash on delivery available</label>
     <label><input id="str" type="checkbox" style="width:auto" ${s.transfer_on!==false?"checked":""}> 📲 Bank / e-wallet transfer available</label>
@@ -394,7 +403,7 @@ window.delP=async id=>{if(confirm("Delete product?"))done(await sb.from("product
 window.addC=async()=>{const c=$("#cc1").value.trim().toUpperCase(),p=+$("#cc2").value;if(!c||!(p>0&&p<=100))return toast("Code and 1–100%");done(await sb.from("coupons").insert({code:c,percent:p}),"Coupon added")};
 window.togC=async(c,v)=>done(await sb.from("coupons").update({active:v}).eq("code",c));
 window.delC=async c=>done(await sb.from("coupons").delete().eq("code",c));
-window.saveS=async()=>{const r=await sb.from("shop_settings").update({name:$("#sn").value.trim()||"CLTX4 Shop",tagline:$("#sg").value.trim(),announcement:$("#sa").value.trim(),ship_fee:+$("#sf").value||0,free_over:+$("#sfo").value||0,pay_info:$("#spi").value.trim(),cod_on:$("#scod").checked,transfer_on:$("#str").checked,pay_msg:$("#spm").value.trim(),min_order:+$("#smo").value||0,need_loc:$("#snl").checked,open:$("#sop").checked,member_pct:Math.min(100,Math.max(0,+$("#smp").value||0)),sale_text:$("#sst").value.trim(),sale_end:$("#sse").value?new Date($("#sse").value).toISOString():null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Saved")};
+window.saveS=async()=>{const r=await sb.from("shop_settings").update({name:$("#sn").value.trim()||"CLTX4 Shop",tagline:$("#sg").value.trim(),announcement:$("#sa").value.trim(),ship_fee:+$("#sf").value||0,free_over:+$("#sfo").value||0,pay_info:$("#spi").value.trim(),cod_on:$("#scod").checked,transfer_on:$("#str").checked,pay_msg:$("#spm").value.trim(),min_order:+$("#smo").value||0,need_loc:$("#snl").checked,commission_pct:Math.min(100,Math.max(0,+$("#scm").value||0)),hours_on:$("#shr").checked,open_at:$("#sot").value||"08:00",close_at:$("#sct").value||"21:00",open:$("#sop").checked,member_pct:Math.min(100,Math.max(0,+$("#smp").value||0)),sale_text:$("#sst").value.trim(),sale_end:$("#sse").value?new Date($("#sse").value).toISOString():null}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Saved")};
 window.savePop=async()=>{const r=await sb.from("shop_settings").update({pop_on:$("#pon").checked,pop_title:$("#pti").value.trim(),pop_body:$("#pbo").value.trim(),pop_link:$("#pli").value.trim(),pop_ver:(S.set.pop_ver||0)+1}).eq("id",1);if(r.error)return toast(r.error.message);await loadSettings();toast("Popup published 📣")};
 window.csv=()=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const rows=[["id","date","name","email","phone","address","items","shipping","total","coupon","payment","ref","status"],...S.orders.map(o=>[o.id,o.created_at,o.customer_name,o.email,o.phone,o.address,(o.items||[]).map(i=>i.name+"x"+i.qty).join("; "),o.ship,o.total,o.coupon,o.payment,o.pay_ref,o.status])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()};
@@ -454,7 +463,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 
 /* ================= picture galleries + fullscreen viewer ================= */
 const imgs=p=>Array.isArray(p.images)&&p.images.length?p.images:(p.image_url?[p.image_url]:[]);
-const sellerTag=p=>p.seller_id&&S.sn&&S.sn[p.seller_id]?` • <span class="vf">🏪 ${esc(S.sn[p.seller_id])} ✔ verified</span>`:"";
+const sellerTag=p=>p.seller_id&&S.sn&&S.sn[p.seller_id]?` • <a class="vf" style="cursor:pointer" onclick="event.stopPropagation();S.sellerF='${p.seller_id}';ov('#ovProd',0);renderShop();scrollTo({top:0,behavior:'smooth'})">🏪 ${esc(S.sn[p.seller_id])} ✔ verified</a>`:"";
 window.carS=(el,n)=>{const i=Math.round(el.scrollLeft/el.clientWidth);const c=$("#carCt");if(c)c.textContent=Math.min(n,i+1)};
 let LB={a:[],i:0};
 window.openLb=(arr,i)=>{if(!arr||!arr.length)return toast("No pictures");LB={a:arr,i:i||0};$("#lbS").innerHTML=arr.map(u=>`<div><img src="${esc(u)}" alt=""></div>`).join("");$("#lb").classList.add("on");requestAnimationFrame(()=>{$("#lbS").scrollLeft=LB.i*$("#lbS").clientWidth;lbC()})};
@@ -479,7 +488,7 @@ S.me=null;S.stab="prod";S.sales=[];S.sellers=[];S.sfilt="pending";S.editSP=0;
 async function loadSeller(){
   if(!S.user){S.me=null;return renderSeller()}
   const r=await sb.from("sellers").select("*").eq("user_id",S.user.id).maybeSingle();S.me=r.data||null;
-  if(S.me&&S.me.status==="approved"){const q=await sb.rpc("my_sales");S.sales=q.data||[]}
+  if(S.me&&S.me.status==="approved"){const q=await sb.rpc("my_sales");S.sales=q.data||[];const e=await sb.rpc("my_earnings");S.earn=e.data||null}
   renderSeller();
 }
 const ID_TYPES=["UMID","Passport","Driver's License","PhilSys National ID","PRC ID","Postal ID","Voter's ID","SSS ID","Other government ID"];
@@ -526,15 +535,17 @@ function renderSeller(){
   if(me.status==="pending"){B.innerHTML=`<div class="card"><h3>⏳ Application under review</h3><p class="mut" style="margin:8px 0">We're verifying your ID. You can start selling once you're approved.</p><p><b>${esc(me.shop_name)}</b> • ${esc(me.full_name)}</p><button class="btn" style="margin-top:8px" onclick="loadSeller()">🔄 Refresh status</button></div>`;return}
   if(me.status==="suspended"){B.innerHTML=`<div class="banner" style="border-color:#ff4d6d">⛔ Your seller account is suspended: ${esc(me.note||"contact the shop")}.</div>`;return}
   const mine=S.products.filter(p=>p.seller_id===S.user.id);
-  const tabs=`<div class="row" style="margin-bottom:8px">${[["prod","📦 My products"],["add","➕ "+(S.editSP?"Edit":"Add")+" product"],["sales","🧾 My sales"]].map(([k,l])=>`<button class="btn ${S.stab===k?"on":""}" onclick="S.stab='${k}';renderSeller()">${l}</button>`).join("")}</div><div class="banner">✅ Verified seller: <b>${esc(me.shop_name)}</b>. New products are checked by the admin before they go live.</div>`;
+  const tabs=`<div class="row" style="margin-bottom:8px">${[["prod","📦 My products"],["add","➕ "+(S.editSP?"Edit":"Add")+" product"],["sales","🧾 My sales"],["earn","💰 Earnings"]].map(([k,l])=>`<button class="btn ${S.stab===k?"on":""}" onclick="S.stab='${k}';renderSeller()">${l}</button>`).join("")}</div><div class="banner">✅ Verified seller: <b>${esc(me.shop_name)}</b>. New products are checked by the admin before they go live.</div>`;
   let h="";
   if(S.stab==="prod"){
     h=mine.map(p=>`<div class="card"><div class="row sp"><b>${esc(p.name)}</b><span class="badge ${p.status==="approved"?"s-delivered":p.status==="rejected"?"s-cancelled":"s-pending"}">${p.status==="approved"?(p.active?"live":"hidden"):p.status}</span></div><div class="mut">${m(p.price)} • stock ${p.stock} • ${imgs(p).length} photo(s)</div><div class="row" style="margin-top:6px"><button class="btn sm" onclick="spEdit(${p.id})">Edit</button><button class="btn sm" onclick="spStk(${p.id},-1)">−1</button><button class="btn sm" onclick="spStk(${p.id},1)">+1</button><button class="btn sm" onclick="spStk(${p.id},10)">+10</button><button class="btn sm del" onclick="spDel(${p.id})">Delete</button></div></div>`).join("")||'<p class="mut">You have no products yet. Tap ➕ Add product.</p>';
   }else if(S.stab==="add"){
     const e=S.editSP?mine.find(p=>p.id===S.editSP):null;if(e&&!S.galSet){S.gal=[...imgs(e)];S.galSet=1}
     h=`<div class="card"><h4>${e?"Edit":"New"} product</h4><input type="hidden" id="sp_id" value="${e?e.id:""}"><label>Name</label><input id="sp_n" value="${esc(e?e.name:"")}"><div class="row"><div style="flex:1"><label>Price</label><input id="sp_p" type="number" step="0.01" value="${e?e.price:""}"></div><div style="flex:1"><label>Old price</label><input id="sp_o" type="number" step="0.01" value="${e&&e.old_price||""}"></div><div style="flex:1"><label>Stock</label><input id="sp_s" type="number" value="${e?e.stock:""}"></div></div><label>Category</label><input id="sp_c" value="${esc(e?e.category:"")}"><label>Description</label><textarea id="sp_d" rows="3">${esc(e?e.description:"")}</textarea>${galUI(!e)}<div class="row"><button class="btn pri" id="sp_go" onclick="saveSP()">Submit</button><button class="btn" onclick="S.editSP=0;S.galSet=0;S.stab='prod';renderSeller()">Cancel</button></div></div>`;
+  }else if(S.stab==="earn"){
+    h=earnView();
   }else{
-    h=S.sales.map(o=>`<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="mut">${new Date(o.created_at).toLocaleString()}<br>📦 Ship to: ${esc(o.customer_name)} • ${esc(o.phone)}<br>${esc(o.address)}<br>${o.payment==="cod"?"💵 COD":"📲 Paid by transfer"}</div>${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}</div>`).join("")||'<p class="mut">No sales yet.</p>';
+    h=S.sales.map(o=>`<div class="card"><div class="row sp"><b>Order #${o.id}</b><span class="badge s-${o.status}">${o.status}</span></div><div class="mut">${new Date(o.created_at).toLocaleString()}<br>📦 Ship to: ${esc(o.customer_name)} • ${esc(o.phone)}<br>${esc(o.address)}<br>${o.payment==="cod"?"💵 COD":"📲 Paid by transfer"}</div>${(o.items||[]).map(i=>`<div class="ln"><span>${esc(i.name)} × ${i.qty}</span><span>${m(i.price*i.qty)}</span></div>`).join("")}${shipBtn(o)}</div>`).join("")||'<p class="mut">No sales yet.</p>';
   }
   B.innerHTML=tabs+h;
 }
@@ -554,7 +565,7 @@ window.spDel=async id=>{if(!confirm("Delete this product?"))return;const r=await
 function sellAdmin(){
   const L=(S.sellers||[]).filter(x=>S.sfilt==="all"||x.status===S.sfilt);
   const cnt=k=>(S.sellers||[]).filter(x=>x.status===k).length;
-  return `<div class="card"><label><input type="checkbox" style="width:auto" ${S.set.require_phone_otp?"checked":""} onchange="saveRpo(this.checked)"> 📱 Require an SMS code to verify seller phone numbers <span class="mut">(turn ON only after you set up an SMS provider in Supabase)</span></label></div>`+`<div class="row" style="margin-bottom:8px">${["pending","approved","rejected","suspended","all"].map(k=>`<button class="btn sm ${S.sfilt===k?"on":""}" onclick="S.sfilt='${k}';admView()">${k}${k!=="all"?" ("+cnt(k)+")":""}</button>`).join("")}</div>`+
+  return `<div class="banner">📞 You approve sellers yourself: call or message them, check the ID, then tick the checklist and approve.</div>`+`<div class="row" style="margin-bottom:8px">${["pending","approved","rejected","suspended","all"].map(k=>`<button class="btn sm ${S.sfilt===k?"on":""}" onclick="S.sfilt='${k}';admView()">${k}${k!=="all"?" ("+cnt(k)+")":""}</button>`).join("")}</div>`+
   (L.map(x=>`<div class="card"><div class="row sp"><b>🏪 ${esc(x.shop_name)}</b><span class="badge s-${x.status==="approved"?"delivered":x.status==="pending"?"pending":"cancelled"}">${x.status}</span></div>
   <div class="mut">👤 ${esc(x.full_name)} • 🎂 ${esc(x.birthdate||"")}<br>📞 ${esc(x.phone)} ${x.phone_verified?`<span class="vf">📱 SMS verified</span>`:`<span class="mut">(verify by calling)</span>`} • ✉ ${esc(x.email||"")}<br>${x.lat!=null?`🛰 <a style="color:var(--b)" href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener">GPS location (±${x.loc_acc||"?"} m)</a>`:"⚠ no GPS location"}<br>📍 ${esc(x.address)}<br>🪪 ${esc(x.id_type)}: <b>${esc(x.id_number)}</b><br>💳 ${esc(x.payout||"")}<br>🛍 ${esc(x.sell_cat||"")} • applied ${new Date(x.created_at).toLocaleDateString()}${x.note?`<br>📝 ${esc(x.note)}`:""}</div>
   ${sellTools(x)}<div class="row" style="margin-top:8px"><button class="btn sm" onclick="viewIds('${x.user_id}')">🪪 View ID photos</button>${x.status!=="approved"?`<button class="btn sm pri" onclick="selAct('${x.user_id}','approved')">✅ Approve</button>`:""}${x.status==="pending"?`<button class="btn sm del" onclick="selAct('${x.user_id}','rejected')">❌ Reject</button>`:""}${x.status==="approved"?`<button class="btn sm del" onclick="selAct('${x.user_id}','suspended')">⛔ Suspend</button>`:""}</div></div>`).join("")||'<p class="mut">No sellers here.</p>');
@@ -720,7 +731,7 @@ window.setPw=async()=>{
 };
 function normPhone(v){let d=String(v||"").replace(/[^\d+]/g,"");if(d.startsWith("+"))return d;d=d.replace(/\D/g,"");if(d.startsWith("0"))return "+63"+d.slice(1);if(d.startsWith("63"))return "+"+d;if(d.length===10&&d.startsWith("9"))return "+63"+d;return "+"+d}
 S.sloc=null;S.phoneOk=false;
-function otpUI(me){
+function otpUI(me){return"";
   if(!S.set.require_phone_otp)return"";
   const ok=S.phoneOk||(S.user&&S.user.phone_confirmed_at&&me&&normPhone(S.user.phone)===normPhone(me.phone));
   return `<div class="row"><button class="btn sm" type="button" onclick="sendOtp()">📩 Send SMS code</button><span id="otpSt" class="mut">${ok?"✅ Phone verified":"Not verified yet"}</span></div><div class="row"><input id="sn_otp" placeholder="Enter the code" inputmode="numeric" maxlength="8" style="flex:1"><button class="btn sm" type="button" onclick="verifyOtp()">Verify</button></div>`;
@@ -759,15 +770,88 @@ function sellTools(x){
   ${VCH.map(([k,l])=>`<label style="display:block"><input type="checkbox" style="width:auto" ${c[k]?"checked":""} onchange="sadm('${x.user_id}','check:${k}',this.checked)"> ${l}</label>`).join("")}
   <label style="display:block"><input type="checkbox" style="width:auto" ${a.known?"checked":""} onchange="sadm('${x.user_id}','known',this.checked)"> 🤝 I know this person personally</label>
   <label style="display:block"><input type="checkbox" style="width:auto" ${a.trusted?"checked":""} onchange="sadm('${x.user_id}','trusted',this.checked)"> ⭐ Trusted seller (new products go live without review)</label>
+  <label>💰 Commission % for this seller (empty = shop default ${S.set.commission_pct==null?10:S.set.commission_pct}%)</label><input type="number" min="0" max="100" value="${a.commission_pct==null?"":a.commission_pct}" onchange="sadm('${x.user_id}','commission',this.value)">
   <label>🔒 Private note (the seller can never see this)</label><textarea rows="2" onchange="sadm('${x.user_id}','note',this.value)">${esc(a.admin_note)}</textarea></div>`;
 }
 window.sadm=async(uid,key,val)=>{
   const a={...(S.sadm[uid]||{checks:{},admin_note:"",known:false,trusted:false})};a.checks={...(a.checks||{})};
-  if(key.startsWith("check:"))a.checks[key.slice(6)]=val;else if(key==="note")a.admin_note=val;else a[key]=val;
-  const r=await sb.from("seller_admin").upsert({user_id:uid,checks:a.checks,admin_note:a.admin_note||"",known:!!a.known,trusted:!!a.trusted,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(key.startsWith("check:"))a.checks[key.slice(6)]=val;else if(key==="note")a.admin_note=val;else if(key==="commission")a.commission_pct=val===""?null:Math.min(100,Math.max(0,+val));else a[key]=val;
+  const r=await sb.from("seller_admin").upsert({user_id:uid,checks:a.checks,admin_note:a.admin_note||"",known:!!a.known,trusted:!!a.trusted,commission_pct:a.commission_pct==null?null:a.commission_pct,updated_at:new Date().toISOString()},{onConflict:"user_id"});
   if(r.error)return toast(/relation|schema|does not exist/i.test(r.error.message)?"Run shop-upgrade8.sql in Supabase first":r.error.message);
   S.sadm[uid]={...a,user_id:uid};toast("Saved ✓");admView();
 };
+
+/* ================= payouts, reports, tracking, bulk tools, extra shop features ================= */
+S.pay=null;S.payh=[];S.rrange="30";S.best=S.best||[];S.sellerF="";S.earn=null;
+const num2=n=>Number(n||0);
+window.loadPay=async()=>{S.pay=null;if(S.tab==="pay")admView();const r=await sb.rpc("seller_earnings"),h=await sb.from("payouts").select("*").order("id",{ascending:false}).limit(50);S.pay=r.error?{err:r.error.message}:r.data;S.payh=h.data||[];if(S.tab==="pay")admView()};
+function payView(){
+  if(!S.pay)return '<p class="mut">Loading…</p>';
+  if(S.pay.err)return `<div class="banner" style="border-color:#ff4d6d">${/function|schema/i.test(S.pay.err)?"Run shop-upgrade9.sql in Supabase first. ":""}${esc(S.pay.err)}</div>`;
+  const L=S.pay,owe=L.reduce((a,x)=>a+Math.max(0,x.gross*(100-x.pct)/100-x.paid),0);
+  return `<div class="card"><b>You owe sellers: <span class="price">${m(owe)}</span></b><p class="mut">Based on delivered orders. Commission is taken from the item price. Discounts and coupons are paid by the shop.</p><button class="btn sm" onclick="csvPay()">⬇ Export CSV</button></div>`+
+  (L.map((x,i)=>{const comm=x.gross*x.pct/100,bal=x.gross-comm-x.paid;return `<div class="card"><div class="row sp"><b>🏪 ${esc(x.shop)}</b><span class="badge s-${x.status==="approved"?"delivered":"cancelled"}">${x.status}</span></div><div class="mut">${esc(x.name)}<br>💳 ${esc(x.payout||"")}</div>
+  <div class="ln"><span>Delivered sales</span><span>${m(x.gross)}</span></div><div class="ln"><span>Commission ${x.pct}%</span><span>−${m(comm)}</span></div><div class="ln"><span>Already paid</span><span>−${m(x.paid)}</span></div><div class="ln"><b>Balance to pay</b><b class="price">${m(bal)}</b></div><p class="mut">Not delivered yet: ${m(x.pend)}</p>
+  <div class="row"><button class="btn sm pri" ${bal<=0.005?"disabled":""} onclick="markPaid('${x.uid}',${Math.max(0,bal).toFixed(2)})">✅ Mark paid</button><button class="btn sm" onclick="copyPay(${i})">📋 Copy payout details</button></div></div>`}).join("")||'<p class="mut">No sellers yet.</p>')+
+  `<div class="card"><b>Recent payouts</b>${S.payh.map(p=>`<div class="ln"><span>${esc((L.find(z=>z.uid===p.seller_id)||{}).shop||"seller")}<br><span class="mut">${new Date(p.created_at).toLocaleDateString()} ${esc(p.ref||"")}</span></span><b>${m(p.amount)}</b></div>`).join("")||'<p class="mut">No payouts yet.</p>'}</div>`;
+}
+window.copyPay=i=>{try{navigator.clipboard.writeText(S.pay[i].payout||"");toast("Copied ✓")}catch(e){toast("Copy failed")}};
+window.markPaid=async(uid,bal)=>{const a=prompt("Amount paid ("+CUR+")",bal);if(a===null)return;const n=parseFloat(a);if(!(n>0))return toast("Enter a valid amount");const ref=prompt("Reference / note (e.g. GCash ref no.)","")||"";const r=await sb.from("payouts").insert({seller_id:uid,amount:n,ref});if(r.error)return toast(r.error.message);toast("Payout recorded ✅");loadPay()};
+const dl=(name,rows)=>{const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download=name;a.click()};
+window.csvPay=()=>dl("payouts.csv",[["shop","name","payout details","delivered sales","commission %","paid","balance"],...(S.pay||[]).map(x=>[x.shop,x.name,x.payout,x.gross,x.pct,x.paid,(x.gross*(100-x.pct)/100-x.paid).toFixed(2)])]);
+window.saveTrk=async id=>{const r=await sb.from("orders").update({courier:$("#cr"+id).value.trim(),tracking:$("#tk"+id).value.trim()}).eq("id",id);if(r.error)return toast(/column/i.test(r.error.message)?"Run shop-upgrade9.sql in Supabase first":r.error.message);toast("Tracking saved 🚚");await loadAdmin()};
+
+/* seller: earnings + shipping */
+function earnView(){
+  const e=S.earn;if(!e)return '<p class="mut">Earnings are not available yet. Run shop-upgrade9.sql in Supabase.</p>';
+  const comm=e.gross*e.pct/100,bal=e.gross-comm-e.paid;
+  return `<div class="card"><h4>💰 My earnings</h4><div class="ln"><span>Delivered sales</span><span>${m(e.gross)}</span></div><div class="ln"><span>Shop commission ${e.pct}%</span><span>−${m(comm)}</span></div><div class="ln"><span>Already paid to you</span><span>−${m(e.paid)}</span></div><div class="ln"><b>Balance to receive</b><b class="price">${m(bal)}</b></div><p class="mut">Still on the way (not delivered yet): ${m(e.pending)}. You get paid after orders are delivered.</p></div><div class="card"><b>Payout history</b>${(e.history||[]).map(h=>`<div class="ln"><span>${new Date(h.at).toLocaleDateString()}<br><span class="mut">${esc(h.ref||"")}</span></span><b>${m(h.amount)}</b></div>`).join("")||'<p class="mut">No payouts yet.</p>'}</div>`;
+}
+function shipBtn(o){return ["pending","confirmed"].includes(o.status)?`<button class="btn sm pri" style="margin-top:6px" onclick="shipO(${o.id})">🚚 Mark shipped</button>`:(o.tracking?`<div class="mut" style="margin-top:6px">🚚 ${esc(o.courier||"")} ${esc(o.tracking)}</div>`:"")}
+window.shipO=async id=>{const c=prompt("Courier (e.g. J&T, LBC)","");if(c===null)return;const t=prompt("Tracking number");if(!t||!t.trim())return toast("Tracking number is required");const r=await sb.rpc("seller_ship",{oid:id,p_courier:c,p_tracking:t});if(r.error)return toast(r.error.message);toast("Marked as shipped 🚚");loadSeller()};
+
+/* admin: reports */
+function repOrders(){const since=S.rrange==="today"?new Date(new Date().setHours(0,0,0,0)):S.rrange==="all"?new Date(0):new Date(Date.now()-(+S.rrange)*864e5);return S.orders.filter(o=>new Date(o.created_at)>=since)}
+function repView(){
+  const L=repOrders(),live=L.filter(o=>o.status!=="cancelled"),rev=live.reduce((a,o)=>a+num2(o.total),0);
+  const grp=f=>{const g={};live.forEach(o=>{const k=f(o);g[k]=(g[k]||0)+num2(o.total)});return Object.entries(g).sort((a,b)=>b[1]-a[1])};
+  const row=([k,v])=>`<div class="ln"><span>${esc(k)}</span><b>${m(v)}</b></div>`;
+  const tp={};live.forEach(o=>(o.items||[]).forEach(i=>{const t=tp[i.name]||(tp[i.name]={q:0,r:0});t.q+=i.qty;t.r+=i.price*i.qty}));
+  const st={};L.forEach(o=>st[o.status]=(st[o.status]||0)+1);
+  return `<div class="row" style="margin-bottom:8px"><select style="width:auto" onchange="S.rrange=this.value;admView()">${[["today","Today"],["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["all","All time"]].map(([k,l])=>`<option value="${k}" ${S.rrange===k?"selected":""}>${l}</option>`).join("")}</select><button class="btn sm" onclick="csvRep()">⬇ Export CSV</button></div>
+  <div class="stats"><div class="card stat"><b>${L.length}</b><span class="mut">Orders</span></div><div class="card stat"><b>${m(rev)}</b><span class="mut">Revenue</span></div><div class="card stat"><b>${live.length?m(rev/live.length):m(0)}</b><span class="mut">Avg order</span></div><div class="card stat"><b>${st.cancelled||0}</b><span class="mut">Cancelled</span></div></div>
+  <div class="card"><b>By status</b>${Object.entries(st).map(([k,v])=>`<div class="ln"><span>${esc(k)}</span><b>${v}</b></div>`).join("")||'<p class="mut">No orders.</p>'}</div>
+  <div class="card"><b>By payment</b>${grp(o=>o.payment==="cod"?"💵 Cash on delivery":"📲 Transfer").map(row).join("")||'<p class="mut">No data.</p>'}</div>
+  <div class="card"><b>Members vs guests</b>${grp(o=>o.guest?"👤 Guests":"⭐ Members").map(row).join("")||'<p class="mut">No data.</p>'}</div>
+  <div class="card"><b>🏆 Top products</b>${Object.entries(tp).sort((a,b)=>b[1].r-a[1].r).slice(0,10).map(([k,v])=>`<div class="ln"><span>${esc(k)}<br><span class="mut">${v.q} sold</span></span><b>${m(v.r)}</b></div>`).join("")||'<p class="mut">No sales.</p>'}</div>`;
+}
+window.csvRep=()=>dl("report.csv",[["id","date","name","phone","payment","status","guest","items","shipping","total","tracking"],...repOrders().map(o=>[o.id,o.created_at,o.customer_name,o.phone,o.payment,o.status,o.guest?"guest":"member",(o.items||[]).map(i=>i.name+"x"+i.qty).join("; "),o.ship,o.total,(o.courier||"")+" "+(o.tracking||"")])]);
+
+/* admin: bulk product tools */
+function bulkCard(){const cats=[...new Set(S.products.map(p=>p.category||"General"))];return `<div class="card"><h4>🧰 Bulk tools</h4><div class="row"><button class="btn sm" onclick="bulkHide()">🙈 Hide all sold-out products</button><button class="btn sm" onclick="bulkShow()">👁 Show all restocked</button></div><label>Change prices by % (use − to lower, e.g. -10)</label><div class="row"><select id="bk_c" style="flex:1"><option value="">All categories</option>${cats.map(c=>`<option>${esc(c)}</option>`).join("")}</select><input id="bk_p" type="number" placeholder="%" style="width:90px"><button class="btn sm pri" onclick="bulkPrice()">Apply</button></div></div>`}
+window.bulkHide=async()=>{const l=S.products.filter(p=>p.stock<=0&&p.active);if(!l.length)return toast("Nothing to hide");if(!confirm("Hide "+l.length+" sold-out product(s)?"))return;await Promise.all(l.map(p=>sb.from("products").update({active:false}).eq("id",p.id)));await loadProducts();await loadAdmin();toast("Hidden ✅")};
+window.bulkShow=async()=>{const l=S.products.filter(p=>p.stock>0&&!p.active&&p.status!=="pending"&&p.status!=="rejected");if(!l.length)return toast("Nothing to show");if(!confirm("Show "+l.length+" restocked product(s)?"))return;await Promise.all(l.map(p=>sb.from("products").update({active:true}).eq("id",p.id)));await loadProducts();await loadAdmin();toast("Visible ✅")};
+window.bulkPrice=async()=>{const pct=parseFloat($("#bk_p").value),c=$("#bk_c").value;if(!pct||pct<=-100||pct>500)return toast("Enter a percent like 10 or -10");const l=S.products.filter(p=>!c||(p.category||"General")===c);if(!l.length)return toast("No products");if(!confirm((pct>0?"Raise":"Lower")+" the price of "+l.length+" product(s) by "+Math.abs(pct)+"%?"))return;await Promise.all(l.map(p=>sb.from("products").update({price:Math.round(p.price*(100+pct))/100,old_price:pct<0?p.price:p.old_price}).eq("id",p.id)));await loadProducts();await loadAdmin();toast("Prices updated ✅")};
+
+/* shop: NEW badge, best sellers, recently viewed, hours banner */
+const isNew=p=>p.created_at&&Date.now()-new Date(p.created_at)<7*864e5;
+function sgCard(x){return `<div class="sg" onclick="showP(${x.id})"><div class="sgi">${imgs(x)[0]?`<img src="${esc(imgs(x)[0])}" loading="lazy" alt="">`:"🛒"}</div><div class="sgn">${esc(x.name)}</div><b class="price">${m(x.price)}</b></div>`}
+function rowsHTML(){
+  let h="";
+  if(S.sellerF)h+=`<div class="banner">🏪 Showing only <b>${esc(S.sn[S.sellerF]||"this seller")}</b> • <a style="color:var(--b);cursor:pointer" onclick="S.sellerF='';renderShop()">✕ show all</a></div>`;
+  if(S.q||S.cat!=="All"||S.sellerF||S.onlyW)return h;
+  const ok=x=>x&&x.active&&x.stock>0,best=(S.best||[]).map(id=>S.products.find(p=>p.id===id)).filter(ok).slice(0,8),rv=ld("c4rv",[]).map(id=>S.products.find(p=>p.id===id)).filter(ok).slice(0,8);
+  if(best.length>=2)h+=`<h4 style="margin:10px 0 0">🏆 Best sellers</h4><div class="sug">${best.map(sgCard).join("")}</div>`;
+  if(rv.length)h+=`<h4 style="margin:10px 0 0">🕘 Recently viewed</h4><div class="sug">${rv.map(sgCard).join("")}</div>`;
+  return h;
+}
+const _showP=window.showP;window.showP=id=>{_showP(id);const l=ld("c4rv",[]).filter(x=>x!==id);l.unshift(id);sv("c4rv",l.slice(0,10))};
+function hoursBanner(s){
+  if(!s.hours_on)return"";
+  const o=String(s.open_at||"08:00").slice(0,5),c=String(s.close_at||"21:00").slice(0,5),n=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Manila",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date()),open=o<=c?(n>=o&&n<c):(n>=o||n<c);
+  const f=t=>{const[h,mi]=t.split(":").map(Number);return (h%12||12)+":"+String(mi).padStart(2,"0")+" "+(h<12?"AM":"PM")};
+  return open?"":`<div class="banner" style="border-color:#ff4d6d">🌙 We're closed right now. Orders are open ${f(o)} – ${f(c)} (Manila time).</div>`;
+}
 /* ---------- start ---------- */
 (async()=>{await loadSettings();const{data}=await sb.auth.getSession();await setUser(data.session?.user||null);if(location.hash.startsWith("#p-"))showP(+location.hash.slice(3))})();
 </script>
