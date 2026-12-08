@@ -479,13 +479,52 @@ addEventListener("keydown",e=>{if(!$("#lb").classList.contains("on"))return;if(e
 window.lbP=(id,k)=>openLb(imgs(S.products.find(x=>x.id===id)||{}),k);
 
 S.gal=[];S.sn=S.sn||{};
-async function shrink(f){if(!f.type.startsWith("image/")||f.type==="image/gif")return f;try{const b=await createImageBitmap(f),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.82))}catch(e){return f}}
-function galHTML(){return S.gal.map((u,i)=>`<div><img src="${esc(u)}" alt=""><button style="left:2px" onclick="galMain(${i})">${i?"★ main":"MAIN"}</button><button style="right:2px" onclick="galDel(${i})">✕</button></div>`).join("")||'<span class="mut">No pictures yet</span>'}
-function galUI(r){if(r)S.gal=[];return `<label>Pictures (add as many as you want, the first is the main photo)</label><input type="file" accept="image/*" multiple onchange="galUp(this)"><div class="gal" id="galBox">${galHTML()}</div><div class="row"><input id="galU" placeholder="…or paste an image link" style="flex:1"><button class="btn sm" type="button" onclick="galLink()">Add</button></div>`}
-window.galUp=async inp=>{if(!S.user)return toast("Login first");toast("Uploading…");for(const f of inp.files){const b=await shrink(f),path=S.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,7)+".jpg",u=await sb.storage.from("shop").upload(path,b,{contentType:b.type||"image/jpeg"});if(u.error){toast(u.error.message);continue}S.gal.push(sb.storage.from("shop").getPublicUrl(path).data.publicUrl)}inp.value="";$("#galBox").innerHTML=galHTML();toast("Uploaded ✅")};
-window.galLink=()=>{const v=$("#galU").value.trim();if(!/^https?:\/\//i.test(v))return toast("Enter a full image link");S.gal.push(v);$("#galU").value="";$("#galBox").innerHTML=galHTML()};
-window.galDel=i=>{S.gal.splice(i,1);$("#galBox").innerHTML=galHTML()};
-window.galMain=i=>{const[u]=S.gal.splice(i,1);S.gal.unshift(u);$("#galBox").innerHTML=galHTML()};
+async function shrink(f){if(!f.type.startsWith("image/")||f.type==="image/gif")return f;try{const b=await createImageBitmap(f),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.82))}catch(e){return f}}
+function galHTML(){return S.gal.map((u,i)=>`<div><img src="${esc(u)}" alt="" onclick="openLb(S.gal,${i})" onerror="this.style.opacity=.25;this.title='This image could not be loaded'"><button style="left:2px" onclick="galMain(${i})">${i?"★":"MAIN"}</button><button style="right:2px" onclick="galDel(${i})">✕</button>${i>0?`<button style="left:2px;top:auto;bottom:2px" onclick="galMove(${i},-1)">◀</button>`:""}${i<S.gal.length-1?`<button style="right:2px;top:auto;bottom:2px" onclick="galMove(${i},1)">▶</button>`:""}</div>`).join("")||'<span class="mut">No pictures yet</span>'}
+function galUI(r){if(r)S.gal=[];return `<label>Pictures (the first one is the main photo)</label>
+<div class="row"><label class="btn sm" style="margin:0;cursor:pointer">📁 Choose photos<input type="file" accept="image/*" multiple onchange="galUp(this)" style="display:none"></label><button class="btn sm" type="button" onclick="galPasteBtn()">📋 Paste photo</button></div>
+<div id="pasteZone" contenteditable="true" inputmode="none" spellcheck="false" onpaste="galPasteEv(event)" onbeforeinput="event.preventDefault()" ondragover="event.preventDefault()" ondrop="galDrop(event)" style="border:2px dashed var(--line);border-radius:12px;padding:14px;margin:8px 0;text-align:center;color:var(--mut);font-size:.85rem;min-height:56px">📋 Tap here, then paste (long-press → Paste, or Ctrl+V). You can also drag photos into this box.</div>
+<div class="gal" id="galBox">${galHTML()}</div>
+<label>Or paste an image link (one or many)</label><div class="row"><input id="galU" placeholder="https://…jpg" style="flex:1" onpaste="setTimeout(galLink,60)"><button class="btn sm" type="button" onclick="galLink()">Add link</button></div>`}
+function galRefresh(){const b=$("#galBox");if(b)b.innerHTML=galHTML()}
+async function galFiles(files){
+  if(!S.user)return toast("Login first");
+  const L=[...files];let ok=0;
+  for(let i=0;i<L.length;i++){
+    toast(`Uploading ${i+1}/${L.length}…`);
+    const b=await shrink(L[i]),path=S.user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,7)+".jpg",u=await sb.storage.from("shop").upload(path,b,{contentType:b.type||"image/jpeg"});
+    if(u.error){toast(u.error.message);continue}
+    S.gal.push(sb.storage.from("shop").getPublicUrl(path).data.publicUrl);ok++;galRefresh();
+  }
+  if(ok)toast(ok+" photo"+(ok>1?"s":"")+" added ✅");
+}
+window.galUp=async inp=>{await galFiles(inp.files);inp.value=""};
+function addUrls(t){const f=String(t||"").match(/https?:\/\/[^\s"'<>]+/gi)||[];let n=0;f.forEach(u=>{if(!S.gal.includes(u)){S.gal.push(u);n++}});galRefresh();if(n)toast(n+" link"+(n>1?"s":"")+" added ✅");return n}
+window.galLink=()=>{const el=$("#galU");if(!el)return;const v=el.value.trim();if(!v)return;if(addUrls(v))el.value="";else toast("Enter a full image link starting with https://")};
+window.galPasteEv=e=>{
+  const files=[...((e.clipboardData&&e.clipboardData.files)||[])].filter(f=>f.type.startsWith("image/"));
+  e.preventDefault();
+  if(files.length)return galFiles(files);
+  if(!addUrls(e.clipboardData?e.clipboardData.getData("text"):""))toast("No photo or image link found in the clipboard");
+};
+window.galDrop=e=>{e.preventDefault();const f=[...e.dataTransfer.files].filter(x=>x.type.startsWith("image/"));if(f.length)galFiles(f);else addUrls(e.dataTransfer.getData("text"))};
+window.galPasteBtn=async()=>{
+  try{
+    const items=await navigator.clipboard.read(),files=[];
+    for(const it of items)for(const t of it.types)if(t.startsWith("image/")){const b=await it.getType(t);files.push(new File([b],"pasted-"+Date.now()+"."+t.split("/")[1],{type:t}))}
+    if(files.length)return galFiles(files);
+    if(addUrls(await navigator.clipboard.readText()))return;
+    toast("No photo or image link found in the clipboard");
+  }catch(e){toast("Tap the dashed box, then long-press and choose Paste (or press Ctrl+V)")}
+};
+document.addEventListener("paste",e=>{
+  if(!$("#galBox")||(e.target&&e.target.id==="pasteZone"))return;
+  const files=[...((e.clipboardData&&e.clipboardData.files)||[])].filter(f=>f.type.startsWith("image/"));
+  if(files.length){e.preventDefault();galFiles(files)}
+});
+window.galDel=i=>{S.gal.splice(i,1);galRefresh()};
+window.galMain=i=>{const[u]=S.gal.splice(i,1);S.gal.unshift(u);galRefresh()};
+window.galMove=(i,d)=>{const j=i+d;if(j<0||j>=S.gal.length)return;[S.gal[i],S.gal[j]]=[S.gal[j],S.gal[i]];galRefresh()};
 
 /* ================= seller accounts ================= */
 S.me=null;S.stab="prod";S.sales=[];S.sellers=[];S.sfilt="pending";S.editSP=0;
