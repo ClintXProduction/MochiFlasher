@@ -213,11 +213,17 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
 });
 
 // ---- Admin ----
+// real admin check (server decides; the owner email is only a fallback if the SQL is not installed yet)
+async function isAdminNow(){
+  const r=await sb.rpc("am_i_admin");
+  if(!r.error)return !!(r.data&&r.data.admin);
+  const u=(await sb.auth.getUser()).data.user;return !!u&&String(u.email).toLowerCase()==="bracenoclint@gmail.com";
+}
 const setAuth=v=>{$("#login").classList.toggle("hide",v);$("#panel").classList.toggle("hide",!v)};
 $("#goLogin").onclick=async()=>{
   const{error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
   if(error){$("#lerr").textContent=error.message;return}
-  $("#pw").value="";$("#lerr").textContent="";setAuth(true);toast("Welcome, admin");
+  $("#pw").value="";$("#lerr").textContent="";if(await isAdminNow()){setAuth(true);toast("Welcome, admin")}else{await sb.auth.signOut();$("#lerr").textContent="This account is not an admin."}
 };
 $("#pw").onkeydown=e=>{if(e.key==="Enter")$("#goLogin").click()};
 $("#logout").onclick=async()=>{await sb.auth.signOut();setAuth(false)};
@@ -295,7 +301,7 @@ window.applyTheme=i=>{const t=TH[i]||TH[0];const r=document.documentElement.styl
 $("#dots").innerHTML=TH.map((t,i)=>`<span class="dot" style="background:${t[0]}" onclick="applyTheme(${i})"></span>`).join("");
 try{applyTheme(+localStorage.getItem("cltx4theme")||0)}catch(e){}
 (async()=>{
-  const{data}=await sb.auth.getSession();setAuth(!!data.session);
+  const{data}=await sb.auth.getSession();setAuth(!!data.session&&await isAdminNow());
   await loadAll();
   if(!sessionStorage.getItem("seen")){sessionStorage.setItem("seen","1");sb.rpc("add_visit").then(()=>{});db.set.visits=(db.set.visits||0)+1;render()}
   if(location.hash.startsWith("#fw-"))pick(+location.hash.slice(4));
