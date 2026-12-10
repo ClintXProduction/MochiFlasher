@@ -6,7 +6,7 @@
 
 **A firmware flashing project by CLTX4**
 
-![MOCHI FLASHER professional banner](assets/mochi-flasher-banner-professional.svg)
+![MOCHI FLASHER professional banner](Img02.png)
 
 [![Made by CLTX4](https://img.shields.io/badge/MADE%20BY-CLTX4-e50914?style=for-the-badge)](#)
 [![Firmware Tools](https://img.shields.io/badge/FIRMWARE-TOOLS-111111?style=for-the-badge&logo=github)](#)
