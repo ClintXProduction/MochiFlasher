@@ -23,7 +23,7 @@
 
 ### Professional edition
 
-![MOCHI FLASHER professional preview](assets/mochi-flasher-banner-professional.svg)
+![MOCHI FLASHER professional preview](Img01.png)
 
 ### Cyberpunk edition
 
