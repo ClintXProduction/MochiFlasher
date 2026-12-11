@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cookie Policy | CLTX4</title><meta name="description" content="What CLTX4 stores on your device, why, and how to change your cookie choice. No advertising cookies.">
-<link rel="canonical" href="https://mochiflasherv1.vercel.app/cookies.html"><meta name="theme-color" content="#07080c">
+<link rel="canonical" href="https://mochiflasherv1.vercel.app/cookies.html"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#07080c">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CLTX4"><meta property="og:locale" content="en_PH">
 <meta property="og:title" content="Cookie Policy | CLTX4"><meta property="og:description" content="What CLTX4 stores on your device, why, and how to change your cookie choice. No advertising cookies."><meta property="og:url" content="https://mochiflasherv1.vercel.app/cookies.html">
 <meta property="og:image" content="https://mochiflasherv1.vercel.app/og-legal.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CLTX4 Privacy and Terms with a shield icon">
@@ -32,7 +32,7 @@ details{background:#11131c;border:1px solid #2b1c25;border-radius:12px;padding:1
 .foot{margin-top:30px;padding-top:12px;border-top:1px solid #2b1c25;color:#9a8f98;font-size:.85rem}
 @media print{.top,.btt,.toc,button,.btn{display:none!important}body{background:#fff;color:#000}p,li,td,th,h2,h3{color:#000!important}.box,details{border-color:#999;background:#fff}}
 </style><script src="site.js" defer></script></head><body><div class="w">
-<div class="top"><span class="lg">⚡ CLTX4</span><nav><a href="shop.html" class="">Shop</a><a href="/" class="">Flasher</a><a href="privacy.html" class="">Privacy</a><a href="terms.html" class="">Terms</a><a href="cookies.html" class="on">Cookies</a><a href="returns.html" class="">Returns</a><a href="#" onclick="print();return false">🖨 Print</a></nav></div>
+<div class="top"><a href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none"><img src="logo.svg" width="32" height="32" alt="CLTX4 logo"><span class="lg">CLTX4</span></a><nav><a href="shop.html" class="">Shop</a><a href="/" class="">Flasher</a><a href="privacy.html" class="">Privacy</a><a href="terms.html" class="">Terms</a><a href="cookies.html" class="on">Cookies</a><a href="returns.html" class="">Returns</a><a href="#" onclick="print();return false">🖨 Print</a></nav></div>
 <h1>Cookie Policy</h1><div class="mut">What we store on your device. • Updated December 10, 2026 • Version 2026-12-10</div>
 <div class="box" id="panel"><h3 style="margin-top:0">🍪 Your cookie choice</h3><p>Current choice: <b id="cur">…</b></p>
 <button class="p" onclick="pick('all')">✅ Accept all (include anonymous statistics)</button><button onclick="pick('essential')">Essential only</button><button onclick="wipe()">🧹 Clear data saved on this device</button><p class="mut" id="msg"></p></div>
@@ -62,6 +62,6 @@ document.querySelectorAll("[data-btt]").forEach(function(e){e.onclick=function()
 function show(){var v=window.c4getConsent?c4getConsent():null;document.getElementById("cur").textContent=v==="all"?"All (statistics allowed)":v==="essential"?"Essential only":"Not chosen yet"}
 function pick(v){c4setConsent(v);show();document.getElementById("msg").textContent="Saved ✓"}
 function wipe(){if(!confirm("This clears your cart, wishlist, saved details and logs you out on this device. Continue?"))return;try{Object.keys(localStorage).forEach(function(k){if(/^(c4|sb-)/.test(k))localStorage.removeItem(k)});sessionStorage.clear()}catch(e){}show();document.getElementById("msg").textContent="Cleared ✓ You are logged out on this device."}
-window.addEventListener("load",function(){setTimeout(show,200)});
+window.addEventListener("load",function(){setTimeout(show,200)});document.addEventListener("c4consent",show);
 </script>
 </body></html>
