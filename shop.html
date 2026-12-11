@@ -8,8 +8,9 @@
 <link rel="canonical" href="https://mochiflasherv1.vercel.app/shop.html">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CLTX4">
 <meta property="og:title" content="CLTX4 Shop"><meta property="og:description" content="Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers.">
-<meta property="og:url" content="https://mochiflasherv1.vercel.app/shop.html"><meta property="og:image" content="https://mochiflasherv1.vercel.app/og-shop.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="CLTX4 Shop"><meta name="twitter:description" content="Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers."><meta name="twitter:image" content="https://mochiflasherv1.vercel.app/og-shop.png">
+<meta property="og:url" content="https://mochiflasherv1.vercel.app/shop.html"><meta property="og:image" content="https://mochiflasherv1.vercel.app/og-shop.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="CLTX4 Shop on a phone showing electronics and IoT boards"><meta name="twitter:image:alt" content="CLTX4 Shop on a phone showing electronics and IoT boards"><meta property="og:locale" content="en_PH">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="CLTX4 Shop"><meta name="twitter:description" content="Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers."><meta name="twitter:image" content="https://mochiflasherv1.vercel.app/og-shop.jpg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Store", "name": "CLTX4 Shop", "url": "https://mochiflasherv1.vercel.app/shop.html", "logo": "https://mochiflasherv1.vercel.app/icon-512.png", "image": "https://mochiflasherv1.vercel.app/og-shop.jpg", "description": "Electronics, IoT boards, sensors and gadgets. Order as a guest or log in for member discounts. Verified sellers.", "areaServed": "PH", "currenciesAccepted": "PHP", "paymentAccepted": "Cash on delivery, bank transfer, e-wallet", "priceRange": "₱"}</script>
 <script src="site.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
@@ -737,7 +738,7 @@ function applyBrand(s){
   $("#heroBan").innerHTML=okUrl(s.hero_url)?`${okUrl(s.hero_link)?`<a href="${esc(s.hero_link)}" target="_blank" rel="noopener">`:"<div>"}<img src="${esc(s.hero_url)}" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:14px;margin:6px 0">${okUrl(s.hero_link)?"</a>":"</div>"}`:"";
   let f=$("#foot");if(!f){$(".wrap").insertAdjacentHTML("beforeend",'<footer id="foot" class="mut" style="text-align:center;padding:24px 0;font-size:.82rem"></footer>');f=$("#foot")}
   const ph=(s.contact_phone||"").replace(/[^\d+]/g,"");
-  f.innerHTML=[s.foot_text?esc(s.foot_text):"",ph?`<a style="color:var(--b)" href="tel:${ph}">📞 ${esc(s.contact_phone)}</a>`:"",okUrl(s.contact_fb)?`<a style="color:var(--b)" href="${esc(s.contact_fb)}" target="_blank" rel="noopener">💬 Message us</a>`:"",/^\S+@\S+\.\S+$/.test(s.contact_email||"")?`<a style="color:var(--b)" href="mailto:${esc(s.contact_email)}">✉ ${esc(s.contact_email)}</a>`:""].filter(Boolean).concat(['<a style="color:var(--b)" href="privacy.html">Privacy</a>','<a style="color:var(--b)" href="terms.html">Terms</a>','<a style="color:var(--b)" href="#" onclick="c4consentReset();return false">Cookie settings</a>']).join(" • ");
+  f.innerHTML=[s.foot_text?esc(s.foot_text):"",ph?`<a style="color:var(--b)" href="tel:${ph}">📞 ${esc(s.contact_phone)}</a>`:"",okUrl(s.contact_fb)?`<a style="color:var(--b)" href="${esc(s.contact_fb)}" target="_blank" rel="noopener">💬 Message us</a>`:"",/^\S+@\S+\.\S+$/.test(s.contact_email||"")?`<a style="color:var(--b)" href="mailto:${esc(s.contact_email)}">✉ ${esc(s.contact_email)}</a>`:""].filter(Boolean).concat(['<a style="color:var(--b)" href="privacy.html">Privacy</a>','<a style="color:var(--b)" href="terms.html">Terms</a>','<a style="color:var(--b)" href="cookies.html">Cookies</a>','<a style="color:var(--b)" href="returns.html">Returns</a>','<a style="color:var(--b)" href="#" onclick="c4consentReset();return false">Cookie settings</a>']).join(" • ");
 }
 function lookView(){
   const s=S.set;
@@ -758,7 +759,7 @@ window.saveLook=async()=>{const v=lookVals();for(const k of ["contact_fb","hero_
   const r=await sb.from("shop_settings").update(v).eq("id",1);if(r.error)return toast(/column/i.test(r.error.message)?"Run shop-upgrade5.sql in Supabase first":r.error.message);
   await loadSettings();admView();toast("Appearance saved ✅")};
 window.resetLook=async()=>{if(!confirm("Reset logo, background, colors, banner and footer to default?"))return;
-  const r=await sb.from("shop_settings").update({logo_url:null,hero_url:null,hero_link:null,bg_url:null,bg_color:null,bg_dim:60,bg_anim:"rain",acc1:null,acc2:null,foot_text:null,contact_phone:null,contact_fb:null,contact_email:null,currency:null}).eq("id",1);
+  const r=await sb.from("shop_settings").update({logo_url:hero_url:null,hero_link:null,bg_url:null,bg_color:null,bg_dim:60,bg_anim:"rain",acc1:null,acc2:null,foot_text:null,contact_phone:null,contact_fb:null,contact_email:null,currency:null}).eq("id",1);
   if(r.error)return toast(r.error.message);await loadSettings();admView();toast("Reset ✅")};
 window.upBrand=async(inp,k)=>{const f=inp.files[0];if(!f)return;toast("Uploading…");
   let b=f;if(f.size>1500000)b=await shrink(f);const ext=(b.type||"image/jpeg").split("/")[1].replace("jpeg","jpg").replace("svg+xml","svg"),path="brand/"+Date.now()+"-"+k+"."+ext;
