@@ -759,7 +759,7 @@ window.saveLook=async()=>{const v=lookVals();for(const k of ["contact_fb","hero_
   const r=await sb.from("shop_settings").update(v).eq("id",1);if(r.error)return toast(/column/i.test(r.error.message)?"Run shop-upgrade5.sql in Supabase first":r.error.message);
   await loadSettings();admView();toast("Appearance saved ✅")};
 window.resetLook=async()=>{if(!confirm("Reset logo, background, colors, banner and footer to default?"))return;
-  const r=await sb.from("shop_settings").update({logo_url:hero_url:null,hero_link:null,bg_url:null,bg_color:null,bg_dim:60,bg_anim:"rain",acc1:null,acc2:null,foot_text:null,contact_phone:null,contact_fb:null,contact_email:null,currency:null}).eq("id",1);
+  const r=await sb.from("shop_settings").update({logo_url:null,hero_url:null,hero_link:null,bg_url:null,bg_color:null,bg_dim:60,bg_anim:"rain",acc1:null,acc2:null,foot_text:null,contact_phone:null,contact_fb:null,contact_email:null,currency:null}).eq("id",1);
   if(r.error)return toast(r.error.message);await loadSettings();admView();toast("Reset ✅")};
 window.upBrand=async(inp,k)=>{const f=inp.files[0];if(!f)return;toast("Uploading…");
   let b=f;if(f.size>1500000)b=await shrink(f);const ext=(b.type||"image/jpeg").split("/")[1].replace("jpeg","jpg").replace("svg+xml","svg"),path="brand/"+Date.now()+"-"+k+"."+ext;
