@@ -305,8 +305,9 @@ try{applyTheme(+localStorage.getItem("cltx4theme")||0)}catch(e){}
   const{data}=await sb.auth.getSession();setAuth(!!data.session&&await isAdminNow());
   await loadAll();
   if(!sessionStorage.getItem("seen")){sessionStorage.setItem("seen","1");sb.rpc("add_visit").then(()=>{});db.set.visits=(db.set.visits||0)+1;render()}
-  if(location.hash.startsWith("#fw-"))pick(+location.hash.slice(4));
+    if(location.hash.startsWith("#fw-"))pick(+location.hash.slice(4));
 })();
 </script>
+<script src="cltx4-3d.js"></script>   <!-- add this line -->
 </body>
 </html>
